@@ -638,32 +638,14 @@ class MainActivity : Activity() {
     }
 
     private fun showProfile() {
+        val userId = authPrefs.getString("user_id", null)
         val email = authPrefs.getString("email", null)
-        val signedIn = !email.isNullOrBlank()
-        AlertDialog.Builder(this)
-            .setTitle(if (signedIn) "NEXORA VIDEO ACCOUNT" else "JB CREATION")
-            .setMessage(
-                if (signedIn) "Signed in as\\n$email\\n\\nYour Nexora Video account uses the same Supabase authentication project as Nexora Chat."
-                else "NEXORA VIDEO\\nCreated by JB Creation\\n\\nSign in with your existing Nexora account or create an account."
-            )
-            .setItems(if (signedIn) arrayOf("Discover creators", "Settings", "Sign out", "About Nexora Video")
-                else arrayOf("Discover creators", "Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
-                if (signedIn) {
-                    when (which) {
-                        0 -> discoverCreators()
-                        1 -> showSettings()
-                        2 -> { authPrefs.edit().clear().apply(); Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show(); loadRemoteVideos() }
-                        3 -> showAbout()
-                    }
-                } else {
-                    when (which) {
-                        0 -> discoverCreators()
-                        1 -> showSettings()
-                        2 -> showAccountDialog()
-                        3 -> showAbout()
-                    }
-                }
-            }.show()
+        if (!userId.isNullOrBlank() && !email.isNullOrBlank()) {
+            // Profile in the bottom navigation opens the signed-in creator's actual channel.
+            openCreatorProfile(userId)
+        } else {
+            showAccountDialog()
+        }
     }
 
 
@@ -814,9 +796,17 @@ class MainActivity : Activity() {
                 val following = !token.isNullOrBlank() && !userId.isNullOrBlank() &&
                     SupabaseClient.fetchFollowingCreatorIds(userId, token).contains(creatorId)
                 val posts = SupabaseClient.fetchCreatorVideos(creatorId, token)
-                val communityPosts = SupabaseClient.fetchCommunityPosts(creatorId, token)
+                // Community and view analytics are optional add-ons. A missing optional
+                // migration must never prevent the main profile/channel from opening.
+                val communityPosts = try {
+                    SupabaseClient.fetchCommunityPosts(creatorId, token)
+                } catch (_: Exception) {
+                    org.json.JSONArray()
+                }
                 val isOwner = creatorId == userId
-                val viewCount = if (isOwner && !token.isNullOrBlank()) SupabaseClient.fetchCreatorViewCount(creatorId, token) else 0
+                val viewCount = if (isOwner && !token.isNullOrBlank()) {
+                    try { SupabaseClient.fetchCreatorViewCount(creatorId, token) } catch (_: Exception) { 0 }
+                } else 0
                 runOnUiThread { showCreatorChannel(creator, posts, communityPosts, counts[creatorId] ?: 0, viewCount, following, isOwner) }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "Creator profile: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
@@ -1163,6 +1153,8 @@ class MainActivity : Activity() {
                             .putString("email", result.email ?: email)
                             .apply()
                         Toast.makeText(this, "Welcome to Nexora Video!", Toast.LENGTH_LONG).show()
+                        val signedInUserId = result.userId
+                        if (!signedInUserId.isNullOrBlank()) openCreatorProfile(signedInUserId)
                     } else if (createAccount) {
                         AlertDialog.Builder(this)
                             .setTitle("Check your email")
