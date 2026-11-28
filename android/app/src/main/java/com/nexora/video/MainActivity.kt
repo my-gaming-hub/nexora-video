@@ -1150,17 +1150,18 @@ class MainActivity : Activity() {
                     org.json.JSONArray()
                 }
                 val isOwner = creatorId == userId
+                val isVerified = profile?.optBoolean("is_verified", false) == true
                 val viewCount = if (isOwner && !token.isNullOrBlank()) {
                     try { SupabaseClient.fetchCreatorViewCount(creatorId, token) } catch (_: Exception) { 0 }
                 } else 0
-                runOnUiThread { showCreatorChannel(creator, posts, communityPosts, counts[creatorId] ?: 0, viewCount, following, isOwner) }
+                runOnUiThread { showCreatorChannel(creator, posts, communityPosts, counts[creatorId] ?: 0, viewCount, following, isOwner, isVerified) }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "Creator profile: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
             }
         }.start()
     }
 
-    private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, communityPosts: org.json.JSONArray, followerCount: Int, viewCount: Int, initiallyFollowing: Boolean, isOwner: Boolean) {
+    private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, communityPosts: org.json.JSONArray, followerCount: Int, viewCount: Int, initiallyFollowing: Boolean, isOwner: Boolean, isVerified: Boolean) {
         val creatorId = profile.optString("id")
         val videoCount = posts.length()
         var following = initiallyFollowing
@@ -1220,7 +1221,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             displayNameRow.addView(text(displayName, 23f, Color.WHITE, true))
-            if (isOwner) {
+            if (isVerified) {
                 val verified = TextView(this).apply {
                     text = "✓"
                     textSize = 13f
