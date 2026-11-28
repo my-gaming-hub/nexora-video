@@ -314,6 +314,47 @@ object SupabaseClient {
         )
     }
 
+
+    fun fetchCommunityPosts(creatorId: String, accessToken: String?): org.json.JSONArray {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_community_posts?select=id,creator_id,body,image_url,created_at&creator_id=eq.$creatorId&order=created_at.desc",
+            "GET", token
+        ))
+    }
+
+    fun addCommunityPost(creatorId: String, accessToken: String, body: String) {
+        require(body.trim().isNotEmpty()) { "Write something before posting." }
+        require(body.length <= 5000) { "Community posts must be 5,000 characters or less." }
+        restRequest(
+            "/rest/v1/nexora_video_community_posts",
+            "POST", accessToken,
+            JSONObject().put("creator_id", creatorId).put("body", body.trim()),
+            "return=minimal"
+        )
+    }
+
+    fun recordVideoView(postId: String, userId: String?, accessToken: String?) {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        val body = JSONObject().put("post_id", postId)
+        if (!userId.isNullOrBlank()) body.put("viewer_id", userId)
+        restRequest("/rest/v1/nexora_video_views", "POST", token, body, "return=minimal")
+    }
+
+    fun fetchCreatorViewCount(creatorId: String, accessToken: String): Int {
+        val posts = fetchCreatorVideos(creatorId, accessToken)
+        var total = 0
+        for (i in 0 until posts.length()) {
+            val postId = posts.getJSONObject(i).optString("id")
+            val views = org.json.JSONArray(restRequest(
+                "/rest/v1/nexora_video_views?select=id&post_id=eq.$postId",
+                "GET", accessToken
+            ))
+            total += views.length()
+        }
+        return total
+    }
+
     private fun parseAuth(json: JSONObject): AuthResult {
         val user = json.optJSONObject("user") ?: json
         val access = json.optString("access_token").takeIf { it.isNotBlank() }
