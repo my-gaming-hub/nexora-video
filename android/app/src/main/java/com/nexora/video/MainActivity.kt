@@ -68,6 +68,25 @@ class MainActivity : Activity() {
         dataSaver = prefs.getBoolean("data_saver", false)
         applyPlaybackPreferences()
         player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    // Never leave the feed on an empty end-of-stream frame.
+                    // Autoplay advances to the next clip (and wraps at the end);
+                    // with autoplay disabled, rewind to the opening frame.
+                    if (autoplay && videos.isNotEmpty()) {
+                        val next = if (videos.size > 1) (pager.currentItem + 1) % videos.size else pager.currentItem
+                        if (videos.size > 1) pager.setCurrentItem(next, true)
+                        else {
+                            player.seekTo(0)
+                            player.play()
+                        }
+                    } else {
+                        player.seekTo(0)
+                        player.pause()
+                    }
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 runOnUiThread {
                     // Expose the underlying HTTP response instead of only showing
