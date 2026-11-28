@@ -698,45 +698,201 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val profiles = SupabaseClient.fetchCreatorProfiles(token)
-                var p: org.json.JSONObject? = null
-                for (i in 0 until profiles.length()) if (profiles.getJSONObject(i).optString("id") == creatorId) p = profiles.getJSONObject(i)
-                val profile = p ?: throw IllegalStateException("Creator not found")
-                val counts = SupabaseClient.fetchFollowerCounts(token)
-                val following = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) SupabaseClient.fetchFollowingCreatorIds(userId, token).contains(creatorId) else false
-                val postRows = SupabaseClient.fetchCreatorVideos(creatorId, token)
-                runOnUiThread {
-                    val message = profile.optString("display_name") + "\n@" + profile.optString("username") +
-                        "\n" + (counts[creatorId] ?: 0) + " followers\n\n" + profile.optString("bio")
-                    val dialog = AlertDialog.Builder(this).setTitle("Creator profile").setMessage(message)
-                        .setPositiveButton(if (following) "Unfollow" else "Follow", null)
-                        .setNegativeButton("Close", null)
-                        .setNeutralButton("Videos (" + postRows.length() + ")") { _, _ -> loadCreatorFeed(creatorId) }.create()
-                    dialog.setOnShowListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            if (token.isNullOrBlank() || userId.isNullOrBlank()) {
-                                dialog.dismiss()
-                                AlertDialog.Builder(this).setTitle("Sign in to follow")
-                                    .setMessage("Sign in to follow creators and build your Following feed.")
-                                    .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
-                                    .setNegativeButton("Cancel", null).show()
-                                return@setOnClickListener
-                            }
-                            Thread {
-                                try {
-                                    SupabaseClient.toggleFollow(creatorId, userId, token, following)
-                                    runOnUiThread { dialog.dismiss(); Toast.makeText(this, if (following) "Unfollowed creator." else "Now following creator!", Toast.LENGTH_SHORT).show() }
-                                } catch (e: Exception) {
-                                    runOnUiThread { Toast.makeText(this, "Follow failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
-                                }
-                            }.start()
-                        }
-                    }
-                    dialog.show()
+                var profile: org.json.JSONObject? = null
+                for (i in 0 until profiles.length()) {
+                    val item = profiles.getJSONObject(i)
+                    if (item.optString("id") == creatorId) profile = item
                 }
+                val creator = profile ?: throw IllegalStateException("Creator not found.")
+                val counts = SupabaseClient.fetchFollowerCounts(token)
+                val following = !token.isNullOrBlank() && !userId.isNullOrBlank() &&
+                    SupabaseClient.fetchFollowingCreatorIds(userId, token).contains(creatorId)
+                val posts = SupabaseClient.fetchCreatorVideos(creatorId, token)
+                runOnUiThread { showCreatorChannel(creator, posts, counts[creatorId] ?: 0, following, creatorId == userId) }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "Creator profile: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
             }
         }.start()
+    }
+
+    private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, followerCount: Int, initiallyFollowing: Boolean, isOwner: Boolean) {
+        val creatorId = profile.optString("id")
+        val videoCount = posts.length()
+        var following = initiallyFollowing
+        var selectedTab = "Home"
+        var sortMode = "Latest"
+        val username = profile.optString("username", "creator")
+        val displayName = profile.optString("display_name").ifBlank { username }
+        val bio = profile.optString("bio")
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF101010.toInt()) }
+        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(16, 10, 16, 10) }
+        toolbar.addView(text("‹", 34f, Color.WHITE).apply { setPadding(0, 0, 22, 0); setOnClickListener { showFeed(); loadRemoteVideos() } })
+        toolbar.addView(text("NEXORA VIDEO", 17f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(text("⌕   ⋮", 22f, Color.WHITE))
+        root.addView(toolbar)
+
+        val scroll = android.widget.ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 24) }
+        val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        identity.addView(TextView(this).apply {
+            text = displayName.take(1).uppercase(); textSize = 27f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setBackgroundColor(0xFF344A66.toInt())
+        }, LinearLayout.LayoutParams(76, 76))
+        val names = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
+            addView(text(displayName, 25f, Color.WHITE, true))
+            addView(text("@$username", 14f, 0xFFBBBBBB.toInt()))
+            addView(text("$followerCount followers  ·  $videoCount videos", 13f, 0xFFBDBDBD.toInt(), true))
+        }
+        identity.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+        content.addView(identity)
+        content.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFCCCCCC.toInt()).apply { setPadding(0, 16, 0, 14) })
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        if (isOwner) {
+            val analytics = channelButton("▥  Analytics")
+            analytics.setOnClickListener {
+                AlertDialog.Builder(this).setTitle("Channel analytics")
+                    .setMessage("Videos published: $videoCount\nFollowers: $followerCount")
+                    .setPositiveButton("Close", null).show()
+            }
+            val edit = channelButton("✎  Edit channel")
+            edit.setOnClickListener { editCreatorProfile(profile) }
+            actions.addView(analytics, LinearLayout.LayoutParams(0, 48, 1f).apply { marginEnd = 6 })
+            actions.addView(edit, LinearLayout.LayoutParams(0, 48, 1f).apply { marginStart = 6 })
+        } else {
+            val follow = channelButton(if (following) "Following  ✓" else "＋  Follow")
+            follow.setOnClickListener {
+                val access = authPrefs.getString("access_token", null)
+                val me = authPrefs.getString("user_id", null)
+                if (access.isNullOrBlank() || me.isNullOrBlank()) {
+                    AlertDialog.Builder(this).setTitle("Sign in to follow")
+                        .setMessage("Sign in to follow creators and see their videos in your Following feed.")
+                        .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }.setNegativeButton("Cancel", null).show()
+                    return@setOnClickListener
+                }
+                follow.isEnabled = false
+                Thread {
+                    try {
+                        SupabaseClient.toggleFollow(creatorId, me, access, following)
+                        following = !following
+                        runOnUiThread {
+                            follow.text = if (following) "Following  ✓" else "＋  Follow"
+                            follow.isEnabled = true
+                            Toast.makeText(this, if (following) "You're now following $displayName" else "Unfollowed $displayName", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread { follow.isEnabled = true; Toast.makeText(this, "Follow failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                    }
+                }.start()
+            }
+            actions.addView(follow, LinearLayout.LayoutParams(-1, 48))
+        }
+        content.addView(actions)
+        val community = channelButton("♧  Community")
+        community.setOnClickListener {
+            AlertDialog.Builder(this).setTitle("Community").setMessage("Community posts and discussions are coming soon.")
+                .setPositiveButton("OK", null).show()
+        }
+        content.addView(community, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 8 })
+
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val gridArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun renderGrid() {
+            tabs.removeAllViews()
+            listOf("Home", "Videos", "Shorts", "Posts").forEach { tab ->
+                val item = text(tab, 14f, if (selectedTab == tab) Color.WHITE else 0xFFAAAAAA.toInt(), selectedTab == tab)
+                item.gravity = Gravity.CENTER; item.setPadding(8, 16, 8, 12)
+                item.setOnClickListener { selectedTab = tab; renderGrid() }
+                tabs.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            gridArea.removeAllViews()
+            val sortRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("Latest", "Popular", "Oldest").forEach { mode ->
+                val chip = TextView(this).apply {
+                    text = mode; textSize = 12f; gravity = Gravity.CENTER
+                    setTextColor(if (sortMode == mode) Color.BLACK else Color.WHITE)
+                    setBackgroundColor(if (sortMode == mode) Color.WHITE else 0xFF303030.toInt())
+                    setPadding(14, 9, 14, 9); setOnClickListener { sortMode = mode; renderGrid() }
+                }
+                sortRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 8 })
+            }
+            gridArea.addView(sortRow)
+            val sorted = (0 until posts.length()).map { posts.getJSONObject(it) }.toMutableList()
+            if (sortMode == "Popular") sorted.sortByDescending {
+                val a = it.optJSONArray("nexora_video_likes")
+                if (a != null && a.length() > 0) a.getJSONObject(0).optInt("count", 0) else 0
+            }
+            if (sortMode == "Oldest") sorted.reverse()
+            if (selectedTab == "Posts") {
+                gridArea.addView(text("No community posts yet.", 14f, 0xFFBBBBBB.toInt()))
+                return
+            }
+            if (sorted.isEmpty()) {
+                gridArea.addView(text("No videos uploaded yet.", 14f, 0xFFBBBBBB.toInt()))
+                return
+            }
+            var index = 0
+            while (index < sorted.size) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (column in 0..1) {
+                    if (index >= sorted.size) break
+                    val post = sorted[index++]
+                    val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 5, 5, 10); setOnClickListener { loadCreatorFeed(creatorId) } }
+                    val thumb = FrameLayout(this).apply { setBackgroundColor(0xFF26384D.toInt()) }
+                    thumb.addView(text("▶", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+                    thumb.addView(text(post.optString("title", "Nexora video"), 12f, Color.WHITE, true).apply {
+                        setPadding(8, 4, 8, 8); setBackgroundColor(0x88000000.toInt())
+                    }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                    tile.addView(thumb, LinearLayout.LayoutParams(-1, 150))
+                    val likes = post.optJSONArray("nexora_video_likes")
+                    val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
+                    tile.addView(text("$count likes  ·  Video", 11f, 0xFFBBBBBB.toInt()))
+                    row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                if (row.childCount == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                gridArea.addView(row)
+            }
+        }
+        content.addView(tabs)
+        content.addView(gridArea)
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        renderGrid()
+    }
+
+    private fun channelButton(label: String): TextView = TextView(this).apply {
+        text = label; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        setTypeface(null, Typeface.BOLD); setBackgroundColor(0xFF303030.toInt()); isClickable = true
+    }
+
+    private fun editCreatorProfile(profile: org.json.JSONObject) {
+        val username = EditText(this).apply { hint = "Username"; setSingleLine(true); setText(profile.optString("username")) }
+        val display = EditText(this).apply { hint = "Display name"; setSingleLine(true); setText(profile.optString("display_name")) }
+        val bio = EditText(this).apply { hint = "Channel description"; minLines = 2; setText(profile.optString("bio")) }
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 4, 24, 0); addView(username); addView(display); addView(bio) }
+        val dialog = AlertDialog.Builder(this).setTitle("Edit channel").setView(form).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val u = username.text.toString().trim().lowercase()
+                val d = display.text.toString().trim()
+                if (!u.matches(Regex("[a-z0-9_]{3,24}"))) { username.error = "Use 3–24 letters, numbers or _"; return@setOnClickListener }
+                if (d.isBlank()) { display.error = "Enter a channel name"; return@setOnClickListener }
+                val access = authPrefs.getString("access_token", null)
+                val id = authPrefs.getString("user_id", null)
+                if (access.isNullOrBlank() || id.isNullOrBlank()) return@setOnClickListener
+                Thread {
+                    try {
+                        SupabaseClient.updateCreatorProfile(id, access, u, d, bio.text.toString().trim())
+                        runOnUiThread { dialog.dismiss(); Toast.makeText(this, "Channel updated.", Toast.LENGTH_SHORT).show(); openCreatorProfile(id) }
+                    } catch (e: Exception) {
+                        runOnUiThread { Toast.makeText(this, "Could not update channel: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
     }
 
     private fun loadCreatorFeed(creatorId: String) {
