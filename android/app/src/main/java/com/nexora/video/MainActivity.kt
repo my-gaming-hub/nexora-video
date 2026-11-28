@@ -36,7 +36,8 @@ data class VideoPost(
     val postId: String? = null,
     val likeCount: Int = 0,
     val creatorId: String? = null,
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+    val videoType: String = "video"
 )
 
 class MainActivity : Activity() {
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
     private var currentMode = "For You"
     private var homeSort = "All"
     private var watchingVideo = false
+    private var preShortsVideos: List<VideoPost>? = null
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
     private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
     private var autoplay = true
@@ -130,6 +132,7 @@ class MainActivity : Activity() {
 
     private fun showFeed() {
         watchingVideo = false
+        preShortsVideos?.let { videos = it; preShortsVideos = null }
         if (::player.isInitialized) player.pause()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -154,7 +157,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(12, 2, 12, 8)
         }
-        listOf("All", "Latest", "Popular").forEach { option ->
+        listOf("All", "Following", "Latest", "Popular").forEach { option ->
             val selected = homeSort == option
             val chip = TextView(this).apply {
                 text = option
@@ -163,7 +166,16 @@ class MainActivity : Activity() {
                 setTextColor(if (selected) 0xFF07101F.toInt() else Color.WHITE)
                 setBackgroundColor(if (selected) 0xFFB9D5FF.toInt() else 0xFF202A3B.toInt())
                 setPadding(17, 9, 17, 9)
-                setOnClickListener { homeSort = option; showFeed() }
+                setOnClickListener {
+                    homeSort = option
+                    if (option == "Following") {
+                        currentMode = "Following"
+                        loadRemoteVideos(true)
+                    } else {
+                        currentMode = "For You"
+                        showFeed()
+                    }
+                }
             }
             val params = LinearLayout.LayoutParams(-2, -2)
             params.marginEnd = 8
@@ -325,17 +337,16 @@ class MainActivity : Activity() {
     }
 
     private fun showShortsScreen() {
-        val shorts = videos.filter { it.description.contains("#short", true) }
+        val shorts = videos.filter { it.videoType.equals("short", true) }
         if (shorts.isEmpty()) {
             AlertDialog.Builder(this).setTitle("Nexora Shorts")
                 .setMessage("Short-form videos will appear here as creators publish Shorts. Regular videos stay on Home.")
                 .setPositiveButton("Back to Home") { _, _ -> showFeed() }.show()
             return
         }
-        val previous = videos
+        preShortsVideos = videos
         videos = shorts
         showWatchScreen(0)
-        // The selected Shorts list remains active until the viewer returns to Home.
     }
 
 
@@ -385,7 +396,11 @@ class MainActivity : Activity() {
                                 postId,
                                 count,
                                 row.optString("user_id")
-                            ).copy(creator = creatorNames[row.optString("user_id")] ?: "@Creator")
+                            ).copy(
+                                creator = creatorNames[row.optString("user_id")] ?: "@Creator",
+                                thumbnailUrl = row.optString("thumbnail_url").takeIf { it.startsWith("https://") },
+                                videoType = row.optString("video_type", "video")
+                            )
                         )
                     }
                 }
@@ -401,6 +416,9 @@ class MainActivity : Activity() {
                             showFeed()
                         }
                         Toast.makeText(this, "Loaded ${remote.size} creator video(s).", Toast.LENGTH_SHORT).show()
+                    } else if (followingOnly) {
+                        videos = emptyList()
+                        if (::videoAdapter.isInitialized && watchingVideo) videoAdapter.notifyDataSetChanged() else showFeed()
                     }
                 }
             } catch (e: Exception) {
@@ -809,7 +827,9 @@ class MainActivity : Activity() {
                             row.optString("title", "Nexora video"),
                             creatorNames[creatorId] ?: "@Creator",
                             row.optString("description", ""), url, count.toString(),
-                            row.optString("id"), count, creatorId
+                            row.optString("id"), count, creatorId,
+                            row.optString("thumbnail_url").takeIf { it.startsWith("https://") },
+                            row.optString("video_type", "video")
                         ))
                     }
                 }
