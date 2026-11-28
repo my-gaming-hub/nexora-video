@@ -725,7 +725,9 @@ class MainActivity : Activity() {
         var newestFirst = true
         var cachedRows = org.json.JSONArray()
         var profileMap = emptyMap<String, org.json.JSONObject>()
-        fun renderComments() {
+        lateinit var renderComments: () -> Unit
+        lateinit var loadComments: () -> Unit
+        renderComments = {
             commentList.removeAllViews()
             val ordered = (0 until cachedRows.length()).map { cachedRows.getJSONObject(it) }
                 .let { if (newestFirst) it.reversed() else it }
@@ -827,7 +829,7 @@ class MainActivity : Activity() {
                 commentList.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
             }
         }
-        fun loadComments() {
+        loadComments = {
             countLine.text = "Refreshing comments…"
             Thread {
                 try {
