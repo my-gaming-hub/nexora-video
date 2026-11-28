@@ -134,8 +134,13 @@ class MainActivity : Activity() {
         }
         header.addView(text("NEXORA", 23f, Color.WHITE, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        val gear = text("⚙  SETTINGS", 11f, blue, true).apply {
-            setPadding(10, 10, 4, 10)
+        val search = text("⌕", 25f, Color.WHITE, true).apply {
+            setPadding(10, 8, 10, 8)
+            setOnClickListener { showSearch() }
+        }
+        header.addView(search)
+        val gear = text("⚙", 20f, blue, true).apply {
+            setPadding(10, 8, 4, 8)
             setOnClickListener { showSettings() }
         }
         header.addView(gear)
@@ -661,6 +666,96 @@ class MainActivity : Activity() {
             }.show()
     }
 
+
+    private fun showSearch() {
+        val queryInput = EditText(this).apply {
+            hint = "Search videos or creators"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+        }
+        AlertDialog.Builder(this).setTitle("Search Nexora Video")
+            .setView(queryInput)
+            .setPositiveButton("Search") { _, _ ->
+                val query = queryInput.text.toString().trim()
+                if (query.length < 2) {
+                    Toast.makeText(this, "Enter at least 2 characters.", Toast.LENGTH_SHORT).show()
+                } else performSearch(query)
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun performSearch(query: String) {
+        val token = authPrefs.getString("access_token", null)
+        Toast.makeText(this, "Searching Nexora…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val videoRows = SupabaseClient.searchPublicVideos(query, token)
+                val creatorRows = SupabaseClient.searchCreatorProfiles(query, token)
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                val creatorNames = mutableMapOf<String, String>()
+                for (i in 0 until profiles.length()) {
+                    val p = profiles.getJSONObject(i)
+                    creatorNames[p.optString("id")] = "@" + p.optString("username", "creator")
+                }
+                val foundVideos = mutableListOf<VideoPost>()
+                for (i in 0 until videoRows.length()) {
+                    val row = videoRows.getJSONObject(i)
+                    val url = row.optString("video_url")
+                    if (url.startsWith("https://")) {
+                        val likes = row.optJSONArray("nexora_video_likes")
+                        val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
+                        val creatorId = row.optString("user_id")
+                        foundVideos.add(VideoPost(
+                            row.optString("title", "Nexora video"),
+                            creatorNames[creatorId] ?: "@Creator",
+                            row.optString("description", ""), url, count.toString(),
+                            row.optString("id"), count, creatorId
+                        ))
+                    }
+                }
+                val entries = mutableListOf<String>()
+                val targets = mutableListOf<Pair<String, Int>>()
+                for (i in 0 until creatorRows.length()) {
+                    val p = creatorRows.getJSONObject(i)
+                    entries.add("CREATOR  ·  " + p.optString("display_name") + "  ·  @" + p.optString("username"))
+                    targets.add(Pair("creator", i))
+                }
+                for (i in foundVideos.indices) {
+                    entries.add("VIDEO  ·  " + foundVideos[i].title + "  ·  " + foundVideos[i].creator)
+                    targets.add(Pair("video", i))
+                }
+                runOnUiThread {
+                    if (entries.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("Search results")
+                            .setMessage("No videos or creators matched “$query”.")
+                            .setPositiveButton("OK", null).show()
+                    } else {
+                        AlertDialog.Builder(this).setTitle("Results for “$query”")
+                            .setItems(entries.toTypedArray()) { _, which ->
+                                val target = targets[which]
+                                if (target.first == "creator") {
+                                    openCreatorProfile(creatorRows.getJSONObject(target.second).optString("id"))
+                                } else {
+                                    videos = foundVideos
+                                    likedPostIds.clear()
+                                    videoAdapter.notifyDataSetChanged()
+                                    showFeed()
+                                    videos = foundVideos
+                                    videoAdapter.notifyDataSetChanged()
+                                    pager.post { pager.setCurrentItem(target.second, false); playVideo(target.second) }
+                                }
+                            }.setNegativeButton("Close", null).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Search unavailable")
+                        .setMessage(e.message ?: "Could not search right now.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
 
     private fun showAbout() {
         AlertDialog.Builder(this).setTitle("Nexora Video")
