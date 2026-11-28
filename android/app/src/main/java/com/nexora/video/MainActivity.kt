@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private val blue = Color.rgb(48, 132, 255)
     private lateinit var player: ExoPlayer
     private lateinit var pager: ViewPager2
+    private lateinit var videoAdapter: VideoAdapter
     private var liked = mutableSetOf<Int>()
     private var currentMode = "For You"
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
@@ -45,7 +46,7 @@ class MainActivity : Activity() {
     private var loopVideo = false
     private var dataSaver = false
 
-    private val videos = listOf(
+    private var videos = listOf(
         VideoPost("Flower • Nature clip", "@MDNStudio",
             "A short close-up nature video. Swipe up for a different video.",
             "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "12.8K"),
@@ -87,6 +88,7 @@ class MainActivity : Activity() {
             }
         })
         showFeed()
+        loadRemoteVideos()
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
@@ -148,7 +150,8 @@ class MainActivity : Activity() {
             orientation = ViewPager2.ORIENTATION_VERTICAL
             offscreenPageLimit = 1
         }
-        pager.adapter = VideoAdapter()
+        videoAdapter = VideoAdapter()
+        pager.adapter = videoAdapter
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 // ViewPager2 may report the new page before its ViewHolder is attached.
@@ -191,6 +194,47 @@ class MainActivity : Activity() {
         root.addView(bottom)
         setContentView(root)
         pager.post { attachPlayerToPage(0); playVideo(0) }
+    }
+
+
+    // Loads creator uploads from the isolated Nexora Video Supabase tables.
+    private fun loadRemoteVideos() {
+        Thread {
+            try {
+                val token = authPrefs.getString("access_token", null)
+                val rows = SupabaseClient.fetchPublicVideos(token)
+                val remote = mutableListOf<VideoPost>()
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    val url = row.optString("video_url")
+                    if (url.startsWith("https://")) {
+                        remote.add(
+                            VideoPost(
+                                row.optString("title", "Nexora video"),
+                                "@Creator",
+                                row.optString("description", ""),
+                                url,
+                                "0"
+                            )
+                        )
+                    }
+                }
+                runOnUiThread {
+                    if (remote.isNotEmpty()) {
+                        videos = remote
+                        liked.clear()
+                        videoAdapter.notifyDataSetChanged()
+                        pager.setCurrentItem(0, false)
+                        playVideo(0)
+                        Toast.makeText(this, "Loaded ${remote.size} creator video(s).", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Online feed: ${e.message ?: "not available"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private inner class VideoAdapter : RecyclerView.Adapter<VideoHolder>() {
