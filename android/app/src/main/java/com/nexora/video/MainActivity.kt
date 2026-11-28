@@ -184,7 +184,7 @@ class MainActivity : Activity() {
         }
         root.addView(sectionTitle)
 
-        val chipScroll = HorizontalScrollView(this).apply {
+        val chipScroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
             setPadding(dp(12), 0, dp(12), dp(13))
