@@ -11,7 +11,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private val background = Color.rgb(7, 10, 20)
+    private val pageBackground = Color.rgb(7, 10, 20)
     private val surface = Color.rgb(17, 23, 40)
     private val blue = Color.rgb(45, 130, 255)
     private lateinit var feed: LinearLayout
@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(pageBackground)
             setPadding(18, 18, 18, 10)
         }
 
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             val button = Button(this).apply {
                 text = label
                 setTextColor(if (label == "Home") blue else Color.WHITE)
-                setBackgroundColor(background)
+                setBackgroundColor(pageBackground)
                 setOnClickListener {
                     val detail = when (label) {
                         "Create" -> "Video recording and upload tools are planned for the next stage."
