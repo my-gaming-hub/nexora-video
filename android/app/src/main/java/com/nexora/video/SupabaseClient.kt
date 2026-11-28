@@ -357,6 +357,27 @@ object SupabaseClient {
         )
     }
 
+    fun fetchCommentProfiles(userIds: Set<String>, accessToken: String): org.json.JSONArray {
+        if (userIds.isEmpty()) return org.json.JSONArray()
+        val ids = userIds.joinToString(",")
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_profiles?select=id,username,display_name,avatar_url,is_verified&id=in.($ids)",
+            "GET", accessToken
+        ))
+    }
+
+    fun updateComment(commentId: String, accessToken: String, body: String) {
+        restRequest(
+            "/rest/v1/nexora_video_comments?id=eq.$commentId",
+            "PATCH", accessToken, JSONObject().put("body", body).put("updated_at", java.time.Instant.now().toString()),
+            "return=minimal"
+        )
+    }
+
+    fun deleteComment(commentId: String, accessToken: String) {
+        restRequest("/rest/v1/nexora_video_comments?id=eq.$commentId", "DELETE", accessToken, prefer = "return=minimal")
+    }
+
 
     fun fetchCommunityPosts(creatorId: String, accessToken: String?): org.json.JSONArray {
         val token = accessToken ?: PUBLISHABLE_KEY
