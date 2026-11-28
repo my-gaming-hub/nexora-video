@@ -15,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -63,6 +65,13 @@ class MainActivity : Activity() {
         loopVideo = prefs.getBoolean("loop_video", false)
         dataSaver = prefs.getBoolean("data_saver", false)
         applyPlaybackPreferences()
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "This sample video could not load. Check your connection and swipe to try another.", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
         showFeed()
     }
 
@@ -128,6 +137,7 @@ class MainActivity : Activity() {
         pager.adapter = VideoAdapter()
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                attachPlayerToPage(position)
                 playVideo(position)
             }
         })
@@ -162,7 +172,7 @@ class MainActivity : Activity() {
         }
         root.addView(bottom)
         setContentView(root)
-        pager.post { playVideo(0) }
+        pager.post { attachPlayerToPage(0); playVideo(0) }
     }
 
     private inner class VideoAdapter : RecyclerView.Adapter<VideoHolder>() {
@@ -184,7 +194,7 @@ class MainActivity : Activity() {
 
         override fun onBindViewHolder(holder: VideoHolder, position: Int) {
             val post = videos[position]
-            holder.playerView.player = player
+            holder.playerView.player = null
             while (holder.frame.childCount > 1) holder.frame.removeViewAt(1)
 
             val info = LinearLayout(this@MainActivity).apply {
@@ -251,8 +261,17 @@ class MainActivity : Activity() {
         isClickable = true
     }
 
+    private fun attachPlayerToPage(position: Int) {
+        if (!::pager.isInitialized) return
+        val recycler = pager.getChildAt(0) as? RecyclerView ?: return
+        val holder = recycler.findViewHolderForAdapterPosition(position) as? VideoHolder ?: return
+        // A single ExoPlayer must be attached only to the currently visible page.
+        holder.playerView.player = player
+    }
+
     private fun playVideo(position: Int) {
         if (!::player.isInitialized || position !in videos.indices) return
+        attachPlayerToPage(position)
         player.stop()
         player.setMediaItem(MediaItem.fromUri(videos[position].videoUrl))
         player.prepare()
@@ -426,6 +445,11 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         if (::player.isInitialized) player.pause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::pager.isInitialized) pager.post { attachPlayerToPage(pager.currentItem); if (autoplay) player.play() }
     }
 
     override fun onDestroy() {
