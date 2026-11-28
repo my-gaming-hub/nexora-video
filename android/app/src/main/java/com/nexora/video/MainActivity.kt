@@ -68,7 +68,7 @@ class MainActivity : Activity() {
     private fun showFeed() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
             setPadding(12, 8, 12, 4)
         }
         val header = LinearLayout(this).apply {
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         listOf("⌂\nHome", "▶\nShorts", "+\nCreate", "◉\nProfile").forEachIndexed { index, label ->
             val item = TextView(this).apply {
