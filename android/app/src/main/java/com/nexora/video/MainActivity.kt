@@ -68,7 +68,8 @@ class MainActivity : Activity() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 runOnUiThread {
-                    Toast.makeText(this@MainActivity, "This sample video could not load. Check your connection and swipe to try another.", Toast.LENGTH_LONG).show()
+                    val detail = error.errorCodeName + ": " + (error.message ?: "unknown playback error")
+                    Toast.makeText(this@MainActivity, "Playback failed — $detail", Toast.LENGTH_LONG).show()
                 }
             }
         })
@@ -137,8 +138,12 @@ class MainActivity : Activity() {
         pager.adapter = VideoAdapter()
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                attachPlayerToPage(position)
-                playVideo(position)
+                // ViewPager2 may report the new page before its ViewHolder is attached.
+                // Post until layout/attachment has completed, then bind the one shared player.
+                pager.post {
+                    attachPlayerToPage(position)
+                    playVideo(position)
+                }
             }
         })
         root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -194,6 +199,8 @@ class MainActivity : Activity() {
 
         override fun onBindViewHolder(holder: VideoHolder, position: Int) {
             val post = videos[position]
+            // A recycled page must never keep a stale player surface. The visible
+            // page is attached again from onViewAttachedToWindow below.
             holder.playerView.player = null
             while (holder.frame.childCount > 1) holder.frame.removeViewAt(1)
 
@@ -246,6 +253,19 @@ class MainActivity : Activity() {
             holder.playerView.setOnClickListener {
                 if (player.isPlaying) player.pause() else player.play()
             }
+        }
+
+        override fun onViewAttachedToWindow(holder: VideoHolder) {
+            super.onViewAttachedToWindow(holder)
+            val position = holder.bindingAdapterPosition
+            if (position != RecyclerView.NO_POSITION && position == pager.currentItem) {
+                holder.playerView.player = player
+            }
+        }
+
+        override fun onViewDetachedFromWindow(holder: VideoHolder) {
+            if (holder.playerView.player === player) holder.playerView.player = null
+            super.onViewDetachedFromWindow(holder)
         }
     }
 
