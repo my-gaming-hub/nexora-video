@@ -3,6 +3,7 @@ package com.nexora.video
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -11,6 +12,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -32,7 +35,8 @@ data class VideoPost(
     val likes: String,
     val postId: String? = null,
     val likeCount: Int = 0,
-    val creatorId: String? = null
+    val creatorId: String? = null,
+    val thumbnailUrl: String? = null
 )
 
 class MainActivity : Activity() {
@@ -43,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var videoAdapter: VideoAdapter
     private var likedPostIds = mutableSetOf<String>()
     private var currentMode = "For You"
+    private var homeSort = "All"
+    private var watchingVideo = false
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
     private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
     private var autoplay = true
@@ -123,95 +129,162 @@ class MainActivity : Activity() {
         }
 
     private fun showFeed() {
+        watchingVideo = false
+        if (::player.isInitialized) player.pause()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(this@MainActivity.background)
-            setPadding(12, 8, 12, 4)
+            setBackgroundColor(background)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(16, 10, 14, 10)
         }
-        header.addView(text("NEXORA", 23f, Color.WHITE, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        val search = text("⌕", 25f, Color.WHITE, true).apply {
-            setPadding(10, 8, 10, 8)
-            setOnClickListener { showSearch() }
-        }
-        header.addView(search)
-        val gear = text("⚙", 20f, blue, true).apply {
-            setPadding(10, 8, 4, 8)
-            setOnClickListener { showSettings() }
-        }
-        header.addView(gear)
+        header.addView(text("NEXORA", 23f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(text("⌕", 26f, Color.WHITE, true).apply {
+            setPadding(12, 6, 12, 6); setOnClickListener { showSearch() }
+        })
+        header.addView(text("⚙", 20f, 0xFF9CBFFF.toInt(), true).apply {
+            setPadding(10, 6, 4, 6); setOnClickListener { showSettings() }
+        })
         root.addView(header)
 
-        val modeRow = LinearLayout(this).apply {
+        val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 2, 12, 8)
         }
-        listOf("For You", "Following", "Shorts").forEach { mode ->
-            val tab = TextView(this).apply {
-                text = mode
+        listOf("All", "Latest", "Popular").forEach { option ->
+            val selected = homeSort == option
+            val chip = TextView(this).apply {
+                text = option
                 textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(if (mode == currentMode) Color.WHITE else Color.LTGRAY)
-                setTypeface(null, if (mode == currentMode) Typeface.BOLD else Typeface.NORMAL)
-                setPadding(12, 10, 12, 10)
-                setOnClickListener {
-                    currentMode = mode
-                    for (i in 0 until modeRow.childCount) {
-                        val child = modeRow.getChildAt(i) as TextView
-                        child.setTextColor(if (child.text == mode) Color.WHITE else Color.LTGRAY)
-                        child.setTypeface(null, if (child.text == mode) Typeface.BOLD else Typeface.NORMAL)
-                    }
-                    if (mode == "Following") loadRemoteVideos(true)
-                    else if (mode == "For You") loadRemoteVideos(false)
-                    else Toast.makeText(this@MainActivity, "Shorts feed selected", Toast.LENGTH_SHORT).show()
-                }
+                setTextColor(if (selected) 0xFF07101F.toInt() else Color.WHITE)
+                setBackgroundColor(if (selected) 0xFFB9D5FF.toInt() else 0xFF202A3B.toInt())
+                setPadding(17, 9, 17, 9)
+                setOnClickListener { homeSort = option; showFeed() }
             }
-            modeRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f))
+            val params = LinearLayout.LayoutParams(-2, -2)
+            params.marginEnd = 8
+            chips.addView(chip, params)
         }
-        root.addView(modeRow)
+        root.addView(chips)
 
-        pager = ViewPager2(this).apply {
-            orientation = ViewPager2.ORIENTATION_VERTICAL
-            offscreenPageLimit = 1
+        val scroll = ScrollView(this).apply { fillViewport = true }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, 12)
         }
-        videoAdapter = VideoAdapter()
-        pager.adapter = videoAdapter
-        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                // ViewPager2 may report the new page before its ViewHolder is attached.
-                // Post until layout/attachment has completed, then bind the one shared player.
-                pager.post {
-                    attachPlayerToPage(position)
-                    playVideo(position)
-                }
+        scroll.addView(list)
+        val displayed = when (homeSort) {
+            "Popular" -> videos.sortedByDescending { it.likeCount }
+            else -> videos
+        }
+        if (displayed.isEmpty()) {
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(28, 64, 28, 64)
+                addView(text("Your next favourite video is waiting.", 19f, Color.WHITE, true))
+                addView(text("Videos from Nexora creators will appear here.", 14f, 0xFFADB8CA.toInt()).apply {
+                    gravity = Gravity.CENTER; setPadding(0, 10, 0, 0)
+                })
+                addView(channelButton("Discover creators").apply {
+                    setOnClickListener { discoverCreators() }
+                }, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 20 })
             }
-        })
-        root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+            list.addView(empty)
+        } else {
+            displayed.forEach { post ->
+                val originalIndex = videos.indexOfFirst { it.postId == post.postId && !it.postId.isNullOrBlank() }
+                    .let { if (it >= 0) it else videos.indexOf(post) }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, 0, 0, 16)
+                    isClickable = true
+                    setOnClickListener { if (originalIndex >= 0) showWatchScreen(originalIndex) }
+                }
+                val thumbnail = FrameLayout(this).apply {
+                    setBackgroundColor(0xFF18243A.toInt())
+                }
+                val imageUrl = post.thumbnailUrl
+                if (!imageUrl.isNullOrBlank() && imageUrl.startsWith("https://")) {
+                    val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                    thumbnail.addView(image, FrameLayout.LayoutParams(-1, -1))
+                    Thread {
+                        try {
+                            val bitmap = java.net.URL(imageUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                            if (bitmap != null) runOnUiThread { image.setImageBitmap(bitmap) }
+                        } catch (_: Exception) { }
+                    }.start()
+                } else {
+                    val placeholder = TextView(this).apply {
+                        text = "NEXORA"
+                        textSize = 24f
+                        setTypeface(null, Typeface.BOLD)
+                        letterSpacing = 0.18f
+                        gravity = Gravity.CENTER
+                        setTextColor(0xFF506B94.toInt())
+                    }
+                    thumbnail.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+                }
+                val play = TextView(this).apply {
+                    text = "▶"
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(0x99000000.toInt())
+                }
+                val playParams = FrameLayout.LayoutParams(54, 54, Gravity.CENTER)
+                thumbnail.addView(play, playParams)
+                list.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(205)))
+                val details = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(14, 9, 14, 0)
+                    gravity = Gravity.TOP
+                }
+                val avatar = TextView(this).apply {
+                    text = post.creator.removePrefix("@").take(1).uppercase()
+                    textSize = 16f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(0xFF304767.toInt())
+                }
+                details.addView(avatar, LinearLayout.LayoutParams(dp(42), dp(42)))
+                val words = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(12, 0, 8, 0)
+                    addView(text(post.title, 15f, Color.WHITE, true))
+                    addView(text("${post.creator}  ·  ${post.likes} likes", 12f, 0xFFAFBBD0.toInt()).apply {
+                        setPadding(0, 4, 0, 0)
+                    })
+                }
+                details.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+                details.addView(text("⋮", 21f, 0xFFB8C2D3.toInt()).apply { setPadding(8, 0, 4, 0) })
+                card.addView(details)
+                list.addView(card)
+            }
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(this@MainActivity.background)
+            setPadding(4, 6, 4, 6)
+            setBackgroundColor(0xFF0D1422.toInt())
         }
-        listOf("⌂\nHome", "▶\nShorts", "+\nCreate", "◉\nProfile").forEachIndexed { index, label ->
+        listOf("⌂\nHome", "▣\nShorts", "＋\nCreate", "◉\nYou").forEachIndexed { index, label ->
             val item = TextView(this).apply {
                 text = label
                 textSize = 12f
                 gravity = Gravity.CENTER
-                setTextColor(if (index == 0) blue else Color.WHITE)
-                setPadding(4, 7, 4, 7)
+                setTextColor(if (index == 0) 0xFF9FC5FF.toInt() else Color.WHITE)
+                setPadding(4, 5, 4, 5)
                 setOnClickListener {
                     when (index) {
-                        0 -> pager.setCurrentItem(0, true)
-                        1 -> {
-                            currentMode = "Shorts"
-                            pager.setCurrentItem(0, true)
-                            Toast.makeText(this@MainActivity, "Shorts feed selected", Toast.LENGTH_SHORT).show()
-                        }
+                        0 -> { homeSort = "All"; showFeed() }
+                        1 -> showShortsScreen()
                         2 -> chooseVideo()
                         3 -> showProfile()
                     }
@@ -221,7 +294,48 @@ class MainActivity : Activity() {
         }
         root.addView(bottom)
         setContentView(root)
-        pager.post { attachPlayerToPage(0); playVideo(0) }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showWatchScreen(index: Int) {
+        if (index !in videos.indices) return
+        watchingVideo = true
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val toolbar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(14, 8, 14, 8)
+            addView(text("‹", 32f, Color.WHITE).apply {
+                setPadding(4, 0, 22, 0); setOnClickListener { player.pause(); showFeed() }
+            })
+            addView(text("NEXORA VIDEO", 17f, Color.WHITE, true))
+        }
+        root.addView(toolbar)
+        pager = ViewPager2(this).apply { orientation = ViewPager2.ORIENTATION_VERTICAL; offscreenPageLimit = 1 }
+        videoAdapter = VideoAdapter()
+        pager.adapter = videoAdapter
+        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                pager.post { attachPlayerToPage(position); playVideo(position) }
+            }
+        })
+        root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        pager.post { pager.setCurrentItem(index, false); attachPlayerToPage(index); playVideo(index) }
+    }
+
+    private fun showShortsScreen() {
+        val shorts = videos.filter { it.description.contains("#short", true) }
+        if (shorts.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Nexora Shorts")
+                .setMessage("Short-form videos will appear here as creators publish Shorts. Regular videos stay on Home.")
+                .setPositiveButton("Back to Home") { _, _ -> showFeed() }.show()
+            return
+        }
+        val previous = videos
+        videos = shorts
+        showWatchScreen(0)
+        // The selected Shorts list remains active until the viewer returns to Home.
     }
 
 
@@ -236,7 +350,7 @@ class MainActivity : Activity() {
                 if (followingOnly && followingIds.isEmpty()) {
                     runOnUiThread {
                         videos = emptyList()
-                        videoAdapter.notifyDataSetChanged()
+                        if (::videoAdapter.isInitialized && watchingVideo) videoAdapter.notifyDataSetChanged() else showFeed()
                         Toast.makeText(this, "You're not following creators yet. Discover creators from Profile.", Toast.LENGTH_LONG).show()
                     }
                     return@Thread
@@ -279,9 +393,13 @@ class MainActivity : Activity() {
                     if (remote.isNotEmpty()) {
                         videos = remote
                         likedPostIds = likedIds.toMutableSet()
-                        videoAdapter.notifyDataSetChanged()
-                        pager.setCurrentItem(0, false)
-                        playVideo(0)
+                        if (::videoAdapter.isInitialized && watchingVideo) {
+                            videoAdapter.notifyDataSetChanged()
+                            pager.setCurrentItem(0, false)
+                            playVideo(0)
+                        } else {
+                            showFeed()
+                        }
                         Toast.makeText(this, "Loaded ${remote.size} creator video(s).", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -720,11 +838,7 @@ class MainActivity : Activity() {
                                 } else {
                                     videos = foundVideos
                                     likedPostIds.clear()
-                                    videoAdapter.notifyDataSetChanged()
-                                    showFeed()
-                                    videos = foundVideos
-                                    videoAdapter.notifyDataSetChanged()
-                                    pager.post { pager.setCurrentItem(target.second, false); playVideo(target.second) }
+                                    showWatchScreen(target.second)
                                 }
                             }.setNegativeButton("Close", null).show()
                     }
