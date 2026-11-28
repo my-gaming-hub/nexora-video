@@ -1214,15 +1214,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             background = profilePanel(0xFF2B5689.toInt(), 40, 0xFF6BA6F4.toInt())
         }, LinearLayout.LayoutParams(dp(76), dp(76)))
-        val names = LinearLayout(this).apply {
+        val names = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
-            val displayNameRow = LinearLayout(this).apply {
+            val displayNameRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
             displayNameRow.addView(text(displayName, 23f, Color.WHITE, true))
             if (isVerified) {
-                val verified = TextView(this).apply {
+                val verified = TextView(this@MainActivity).apply {
                     text = "✓"
                     textSize = 13f
                     setTypeface(null, Typeface.BOLD)
@@ -1904,35 +1904,100 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val labels = arrayOf("Autoplay videos", "Loop current video", "Data saver (limit video quality)")
-        val checked = booleanArrayOf(autoplay, loopVideo, dataSaver)
-        AlertDialog.Builder(this)
-            .setTitle("Nexora Video settings")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                when (which) {
-                    0 -> {
-                        autoplay = isChecked
-                        prefs.edit().putBoolean("autoplay", autoplay).apply()
-                        if (autoplay) player.play() else player.pause()
-                    }
-                    1 -> {
-                        loopVideo = isChecked
-                        prefs.edit().putBoolean("loop_video", loopVideo).apply()
-                        applyPlaybackPreferences()
-                    }
-                    2 -> {
-                        dataSaver = isChecked
-                        prefs.edit().putBoolean("data_saver", dataSaver).apply()
-                        applyPlaybackPreferences()
-                    }
+        val page = 0xFF080E19.toInt()
+        val panel = 0xFF111B2B.toInt()
+        val muted = 0xFF9EADC2.toInt()
+        val scroll = ScrollView(this).apply { setBackgroundColor(page) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(22))
+        }
+        content.addView(text("NEXORA VIDEO", 11f, 0xFF8DBBFF.toInt(), true).apply { letterSpacing = 0.16f })
+        content.addView(text("Settings", 27f, Color.WHITE, true).apply {
+            setPadding(0, dp(3), 0, dp(4))
+        })
+        content.addView(text("Make your viewing experience feel right.", 13f, muted).apply {
+            setPadding(0, 0, 0, dp(18))
+        })
+
+        fun section(title: String, description: String? = null) {
+            content.addView(text(title.uppercase(), 11f, 0xFF8DBBFF.toInt(), true).apply {
+                letterSpacing = 0.1f
+                setPadding(0, dp(15), 0, dp(7))
+            })
+            if (!description.isNullOrBlank()) content.addView(text(description, 12f, muted).apply {
+                setPadding(0, 0, 0, dp(7))
+            })
+        }
+        fun settingRow(title: String, subtitle: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(15).toFloat()
+                    setColor(panel)
+                    setStroke(dp(1), 0xFF253650.toInt())
                 }
+                setPadding(dp(14), dp(10), dp(12), dp(10))
             }
-            .setPositiveButton("Done", null)
-            .setNeutralButton("About") { _, _ ->
-                AlertDialog.Builder(this).setTitle("Made by JB")
-                    .setMessage("Nexora Video • JB Creation\\nBuilt for creators and viewers.")
-                    .setPositiveButton("OK", null).show()
-            }.show()
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(title, 14f, Color.WHITE, true))
+                addView(text(subtitle, 11f, muted))
+            }
+            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            val toggle = android.widget.Switch(this).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, value -> onChanged(value) }
+            }
+            row.addView(toggle)
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        }
+
+        section("Playback", "These options are saved on this device.")
+        settingRow("Autoplay videos", "Continue to the next video when one ends.", autoplay) {
+            autoplay = it
+            prefs.edit().putBoolean("autoplay", it).apply()
+            if (it && ::player.isInitialized) player.play() else if (::player.isInitialized) player.pause()
+        }
+        settingRow("Loop current video", "Repeat the current video automatically.", loopVideo) {
+            loopVideo = it
+            prefs.edit().putBoolean("loop_video", it).apply()
+            applyPlaybackPreferences()
+        }
+        settingRow("Data saver", "Limit video playback resolution to 480p when supported.", dataSaver) {
+            dataSaver = it
+            prefs.edit().putBoolean("data_saver", it).apply()
+            applyPlaybackPreferences()
+        }
+
+        section("Account")
+        val account = channelButton("Manage account  ›").apply {
+            setOnClickListener { showAccountDialog() }
+        }
+        content.addView(account, LinearLayout.LayoutParams(-1, dp(48)))
+
+        section("About")
+        val about = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(15).toFloat()
+                setColor(panel)
+                setStroke(dp(1), 0xFF253650.toInt())
+            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(text("Nexora Video", 14f, Color.WHITE, true))
+            addView(text("JB Creation  ·  Your world. Your creators.", 12f, muted))
+            addView(text("Only videos published by creators appear in the feed.", 11f, muted).apply {
+                setPadding(0, dp(7), 0, 0)
+            })
+        }
+        content.addView(about, LinearLayout.LayoutParams(-1, -2))
+        scroll.addView(content)
+        AlertDialog.Builder(this)
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun applyPlaybackPreferences() {
