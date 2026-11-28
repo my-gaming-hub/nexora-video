@@ -200,7 +200,7 @@ object SupabaseClient {
         val token = accessToken ?: PUBLISHABLE_KEY
         val encoded = java.net.URLEncoder.encode("%$query%", "UTF-8")
         return org.json.JSONArray(restRequest(
-            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&title=ilike.$encoded&order=created_at.desc&limit=30",
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,thumbnail_url,video_type,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&title=ilike.$encoded&order=created_at.desc&limit=30",
             "GET", token
         ))
     }
