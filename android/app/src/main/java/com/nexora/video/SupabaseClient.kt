@@ -249,7 +249,7 @@ object SupabaseClient {
     fun fetchCreatorProfiles(accessToken: String?): org.json.JSONArray {
         val token = accessToken ?: PUBLISHABLE_KEY
         return org.json.JSONArray(restRequest(
-            "/rest/v1/nexora_video_profiles?select=id,username,display_name,bio&order=display_name.asc",
+            "/rest/v1/nexora_video_profiles?select=id,username,display_name,bio,is_verified&order=display_name.asc",
             "GET", token
         ))
     }
