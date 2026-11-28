@@ -114,8 +114,52 @@ class MainActivity : Activity() {
                 }
             }
         })
-        showFeed()
+        showLaunchScreen()
+        android.os.Handler(mainLooper).postDelayed({
+            if (!isFinishing) showFeed()
+        }, 1800L)
         loadRemoteVideos()
+    }
+
+    private fun showLaunchScreen() {
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF070D18.toInt()) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+        }
+        val logo = TextView(this).apply {
+            text = "JB"
+            textSize = 35f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            letterSpacing = 0.04f
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF398DFF.toInt(), 0xFF1456C8.toInt())
+            ).apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(2), 0xFF75B5FF.toInt())
+            }
+            elevation = dp(12).toFloat()
+        }
+        content.addView(logo, LinearLayout.LayoutParams(dp(112), dp(112)).apply { bottomMargin = dp(25) })
+        content.addView(text("NEXORA VIDEO", 25f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.13f
+        })
+        content.addView(text("JB CREATION", 11f, 0xFF8DBBFF.toInt(), true).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.24f
+            setPadding(0, dp(8), 0, dp(18))
+        })
+        content.addView(text("Your world. Your creators.", 13f, 0xFF91A5C1.toInt()).apply {
+            gravity = Gravity.CENTER
+        })
+        root.addView(content, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
@@ -667,7 +711,7 @@ class MainActivity : Activity() {
                 }
             }
             info.addView(text("NEXORA CREATOR", 9f, 0xFF8DBBFF.toInt(), true).apply { letterSpacing = 0.16f })
-            val creatorLabel = text(post.creator + "  ✓  · View channel", 14f, Color.WHITE, true).apply {
+            val creatorLabel = text(post.creator + "  · View channel", 14f, Color.WHITE, true).apply {
                 setPadding(0, dp(4), 0, dp(5))
                 setOnClickListener { post.creatorId?.let { openCreatorProfile(it) } ?: discoverCreators() }
             }
@@ -1171,7 +1215,30 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
-            addView(text(displayName, 25f, Color.WHITE, true))
+            val displayNameRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            displayNameRow.addView(text(displayName, 23f, Color.WHITE, true))
+            if (isOwner) {
+                val verified = TextView(this).apply {
+                    text = "✓"
+                    textSize = 13f
+                    setTypeface(null, Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = profilePanel(0xFF2388FF.toInt(), 20, 0xFF9ACBFF.toInt())
+                    contentDescription = "Official verified Nexora creator"
+                }
+                displayNameRow.addView(verified, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
+                    marginStart = dp(8)
+                })
+                displayNameRow.addView(text("OFFICIAL", 9f, 0xFF8DBBFF.toInt(), true).apply {
+                    letterSpacing = 0.08f
+                    setPadding(dp(6), 0, 0, 0)
+                })
+            }
+            addView(displayNameRow)
             addView(text("@$username", 14f, 0xFFBBBBBB.toInt()))
             addView(text("$followerCount followers  ·  $videoCount videos", 13f, 0xFFBDBDBD.toInt(), true))
         }
