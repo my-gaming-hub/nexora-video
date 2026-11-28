@@ -48,13 +48,13 @@ class MainActivity : Activity() {
     private val videos = listOf(
         VideoPost("Big Buck Bunny • Animated short", "@BlenderStudio",
             "A sample short film playing inside Nexora Video. Swipe up for the next video.",
-            "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "12.8K"),
+            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "12.8K"),
         VideoPost("Elephants Dream • Open movie", "@ProjectOrange",
             "Another real streamed sample video. Nexora Video supports a vertical swipe feed.",
-            "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "8,420"),
+            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "8,420"),
         VideoPost("For Bigger Escapes • Video demo", "@NexoraPicks",
             "A third sample clip for testing playback, scrolling and the player interface.",
-            "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "5,106")
+            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "5,106")
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
