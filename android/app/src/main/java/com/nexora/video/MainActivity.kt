@@ -1280,7 +1280,24 @@ class MainActivity : Activity() {
                         background = profilePanel(0xFF17263C.toInt(), 15, 0xFF263D5A.toInt())
                         clipToOutline = true
                     }
-                    thumb.addView(text("▶", 25f, 0xFFDCEBFF.toInt(), true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+                    val thumbUrl = post.optString("thumbnail_url")
+                    if (thumbUrl.startsWith("https://")) {
+                        val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                        thumb.addView(preview, FrameLayout.LayoutParams(-1, -1))
+                        Thread {
+                            try {
+                                val bmp = java.net.URL(thumbUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                                if (bmp != null) runOnUiThread { preview.setImageBitmap(bmp) }
+                            } catch (_: Exception) { }
+                        }.start()
+                    } else {
+                        thumb.addView(text("N", 30f, 0xFF5D91D4.toInt(), true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+                    }
+                    val typeLabel = if (post.optString("video_type").equals("short", true)) "SHORT" else "VIDEO"
+                    thumb.addView(text(typeLabel, 9f, Color.WHITE, true).apply {
+                        setPadding(dp(8), dp(5), dp(8), dp(5))
+                        background = profilePanel(0xCC071322.toInt(), 8)
+                    }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(7), dp(7), 0) })
                     thumb.addView(text(post.optString("title", "Nexora video"), 11f, Color.WHITE, true).apply {
                         setPadding(dp(9), dp(5), dp(9), dp(8))
                         setBackgroundColor(0x99071322.toInt())
@@ -1425,7 +1442,7 @@ class MainActivity : Activity() {
                     if (url.startsWith("https://")) {
                         val likes = row.optJSONArray("nexora_video_likes")
                         val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
-                        result.add(VideoPost(row.optString("title"), name, row.optString("description"), url, count.toString(), row.optString("id"), count, creatorId))
+                        result.add(VideoPost(row.optString("title"), name, row.optString("description"), url, count.toString(), row.optString("id"), count, creatorId, row.optString("thumbnail_url").takeIf { it.startsWith("https://") }, row.optString("video_type", "video")))
                     }
                 }
                 runOnUiThread {
