@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -36,6 +37,7 @@ class MainActivity : Activity() {
     private var liked = mutableSetOf<Int>()
     private var currentMode = "For You"
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
+    private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
     private var autoplay = true
     private var loopVideo = false
     private var dataSaver = false
@@ -282,18 +284,102 @@ class MainActivity : Activity() {
     }
 
     private fun showProfile() {
+        val email = authPrefs.getString("email", null)
+        val signedIn = !email.isNullOrBlank()
         AlertDialog.Builder(this)
-            .setTitle("JB  ✓  OWNER")
-            .setMessage("NEXORA VIDEO\\nFounder & Owner\\n\\nJB Creation • Official app owner\\n\\nYour creator profile and public channel will be linked to a secure account when sign-in is connected.")
-            .setItems(arrayOf("Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
+            .setTitle(if (signedIn) "NEXORA VIDEO ACCOUNT" else "JB CREATION")
+            .setMessage(
+                if (signedIn) "Signed in as\\n$email\\n\\nYour Nexora Video account uses the same Supabase authentication project as Nexora Chat."
+                else "NEXORA VIDEO\\nCreated by JB Creation\\n\\nSign in with your existing Nexora account or create an account."
+            )
+            .setItems(if (signedIn) arrayOf("Settings", "Sign out", "About Nexora Video")
+                else arrayOf("Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
                 when (which) {
                     0 -> showSettings()
-                    1 -> showAccountSetupInfo()
+                    1 -> if (signedIn) {
+                        authPrefs.edit().clear().apply()
+                        Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show()
+                    } else showAccountDialog()
                     2 -> AlertDialog.Builder(this).setTitle("Nexora Video")
                         .setMessage("A YouTube + Shorts experience by JB Creation. Version 1.0")
                         .setPositiveButton("Close", null).show()
                 }
             }.show()
+    }
+
+    private fun showAccountDialog() {
+        val emailInput = EditText(this).apply {
+            hint = "Email address"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine(true)
+        }
+        val passwordInput = EditText(this).apply {
+            hint = "Password"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 0)
+            addView(emailInput, LinearLayout.LayoutParams(-1, -2))
+            addView(passwordInput, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Nexora account")
+            .setMessage("Use the same email and password as Nexora Chat.")
+            .setView(form)
+            .setPositiveButton("Sign in", null)
+            .setNegativeButton("Create account", null)
+            .setNeutralButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                submitAuth(emailInput.text.toString().trim(), passwordInput.text.toString(), false)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                submitAuth(emailInput.text.toString().trim(), passwordInput.text.toString(), true)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun submitAuth(email: String, password: String, createAccount: Boolean) {
+        if (email.isBlank() || password.length < 6) {
+            Toast.makeText(this, "Enter a valid email and a password of at least 6 characters.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, if (createAccount) "Creating account…" else "Signing in…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val result = if (createAccount) SupabaseClient.signUp(email, password)
+                    else SupabaseClient.signIn(email, password)
+                runOnUiThread {
+                    if (!result.accessToken.isNullOrBlank()) {
+                        authPrefs.edit()
+                            .putString("access_token", result.accessToken)
+                            .putString("refresh_token", result.refreshToken)
+                            .putString("user_id", result.userId)
+                            .putString("email", result.email ?: email)
+                            .apply()
+                        Toast.makeText(this, "Welcome to Nexora Video!", Toast.LENGTH_LONG).show()
+                    } else if (createAccount) {
+                        AlertDialog.Builder(this)
+                            .setTitle("Check your email")
+                            .setMessage("Your account was created. Confirm your email, then return here and sign in.")
+                            .setPositiveButton("OK", null).show()
+                    } else {
+                        Toast.makeText(this, "Sign-in did not return a session. Check email confirmation in Supabase.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Account connection")
+                        .setMessage(e.message ?: "Could not connect. Check your internet and Supabase Auth settings.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
     }
 
     private fun showSettings() {
@@ -335,13 +421,6 @@ class MainActivity : Activity() {
         if (dataSaver) builder.setMaxVideoSize(480, 854)
         else builder.setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
         player.trackSelectionParameters = builder.build()
-    }
-
-    private fun showAccountSetupInfo() {
-        AlertDialog.Builder(this)
-            .setTitle("Nexora account")
-            .setMessage("Email sign-in, secure profiles, creator channels, subscriptions and owner permissions need a connected authentication backend. I won't create a pretend login that cannot securely save or verify accounts. The next step is connecting the app to your Supabase project.")
-            .setPositiveButton("OK", null).show()
     }
 
     override fun onPause() {
