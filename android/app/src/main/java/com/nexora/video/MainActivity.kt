@@ -519,11 +519,22 @@ class MainActivity : Activity() {
         holder.playerView.player = player
     }
 
+    private val recordedViewIds = mutableSetOf<String>()
+
     private fun playVideo(position: Int) {
         if (!::player.isInitialized || position !in videos.indices) return
+        val post = videos[position]
+        if (autoplay && !post.postId.isNullOrBlank() && recordedViewIds.add(post.postId)) {
+            val token = authPrefs.getString("access_token", null)
+            val userId = authPrefs.getString("user_id", null)
+            Thread {
+                try { SupabaseClient.recordVideoView(post.postId, userId, token) }
+                catch (_: Exception) { recordedViewIds.remove(post.postId) }
+            }.start()
+        }
         attachPlayerToPage(position)
         player.stop()
-        player.setMediaItem(MediaItem.fromUri(videos[position].videoUrl))
+        player.setMediaItem(MediaItem.fromUri(post.videoUrl))
         player.prepare()
         player.playWhenReady = autoplay
     }
