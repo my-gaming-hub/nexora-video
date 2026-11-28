@@ -31,7 +31,8 @@ data class VideoPost(
     val videoUrl: String,
     val likes: String,
     val postId: String? = null,
-    val likeCount: Int = 0
+    val likeCount: Int = 0,
+    val creatorId: String? = null
 )
 
 class MainActivity : Activity() {
@@ -159,8 +160,9 @@ class MainActivity : Activity() {
                         child.setTextColor(if (child.text == mode) Color.WHITE else Color.LTGRAY)
                         child.setTypeface(null, if (child.text == mode) Typeface.BOLD else Typeface.NORMAL)
                     }
-                    pager.setCurrentItem(0, true)
-                    Toast.makeText(this@MainActivity, "${mode} video feed", Toast.LENGTH_SHORT).show()
+                    if (mode == "Following") loadRemoteVideos(true)
+                    else if (mode == "For You") loadRemoteVideos(false)
+                    else Toast.makeText(this@MainActivity, "Shorts feed selected", Toast.LENGTH_SHORT).show()
                 }
             }
             modeRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f))
@@ -219,12 +221,30 @@ class MainActivity : Activity() {
 
 
     // Loads creator uploads from the isolated Nexora Video Supabase tables.
-    private fun loadRemoteVideos() {
+    private fun loadRemoteVideos(followingOnly: Boolean = false) {
         Thread {
             try {
                 val token = authPrefs.getString("access_token", null)
-                val rows = SupabaseClient.fetchPublicVideos(token)
                 val userId = authPrefs.getString("user_id", null)
+                val followingIds = if (followingOnly && !token.isNullOrBlank() && !userId.isNullOrBlank())
+                    SupabaseClient.fetchFollowingCreatorIds(userId, token) else emptySet()
+                if (followingOnly && followingIds.isEmpty()) {
+                    runOnUiThread {
+                        videos = emptyList()
+                        videoAdapter.notifyDataSetChanged()
+                        Toast.makeText(this, "You're not following creators yet. Discover creators from Profile.", Toast.LENGTH_LONG).show()
+                    }
+                    return@Thread
+                }
+                val rows = if (followingOnly && !token.isNullOrBlank())
+                    SupabaseClient.fetchVideosFromCreators(followingIds, token)
+                    else SupabaseClient.fetchPublicVideos(token)
+                val profileRows = SupabaseClient.fetchCreatorProfiles(token)
+                val creatorNames = mutableMapOf<String, String>()
+                for (p in 0 until profileRows.length()) {
+                    val profile = profileRows.getJSONObject(p)
+                    creatorNames[profile.optString("id")] = "@" + profile.optString("username", "creator")
+                }
                 val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank())
                     SupabaseClient.fetchLikedPostIds(userId, token) else emptySet()
                 val remote = mutableListOf<VideoPost>()
@@ -244,8 +264,9 @@ class MainActivity : Activity() {
                                 url,
                                 count.toString(),
                                 postId,
-                                count
-                            )
+                                count,
+                                row.optString("user_id")
+                            ).copy(creator = creatorNames[row.optString("user_id")] ?: "@Creator")
                         )
                     }
                 }
@@ -420,7 +441,10 @@ class MainActivity : Activity() {
                 setPadding(14, 12, 14, 16)
                 setBackgroundColor(0x99060A14.toInt())
             }
-            info.addView(text(post.creator + "  ✓", 15f, Color.WHITE, true))
+            val creatorLabel = text(post.creator + "  ✓  · View profile", 15f, Color.WHITE, true).apply {
+                setOnClickListener { post.creatorId?.let { openCreatorProfile(it) } ?: discoverCreators() }
+            }
+            info.addView(creatorLabel)
             info.addView(text(post.title, 17f, Color.WHITE, true))
             info.addView(text(post.description, 12f, Color.LTGRAY))
             val infoParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
@@ -606,19 +630,146 @@ class MainActivity : Activity() {
                 if (signedIn) "Signed in as\\n$email\\n\\nYour Nexora Video account uses the same Supabase authentication project as Nexora Chat."
                 else "NEXORA VIDEO\\nCreated by JB Creation\\n\\nSign in with your existing Nexora account or create an account."
             )
-            .setItems(if (signedIn) arrayOf("Settings", "Sign out", "About Nexora Video")
-                else arrayOf("Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
-                when (which) {
-                    0 -> showSettings()
-                    1 -> if (signedIn) {
-                        authPrefs.edit().clear().apply()
-                        Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show()
-                    } else showAccountDialog()
-                    2 -> AlertDialog.Builder(this).setTitle("Nexora Video")
-                        .setMessage("A YouTube + Shorts experience by JB Creation. Version 1.0")
-                        .setPositiveButton("Close", null).show()
+            .setItems(if (signedIn) arrayOf("Discover creators", "Settings", "Sign out", "About Nexora Video")
+                else arrayOf("Discover creators", "Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
+                if (signedIn) {
+                    when (which) {
+                        0 -> discoverCreators()
+                        1 -> showSettings()
+                        2 -> { authPrefs.edit().clear().apply(); Toast.makeText(this, "Signed out", Toast.LENGTH_SHORT).show(); loadRemoteVideos() }
+                        3 -> showAbout()
+                    }
+                } else {
+                    when (which) {
+                        0 -> discoverCreators()
+                        1 -> showSettings()
+                        2 -> showAccountDialog()
+                        3 -> showAbout()
+                    }
                 }
             }.show()
+    }
+
+
+    private fun showAbout() {
+        AlertDialog.Builder(this).setTitle("Nexora Video")
+            .setMessage("A YouTube + Shorts experience by JB Creation. Version 1.0")
+            .setPositiveButton("Close", null).show()
+    }
+
+    private fun discoverCreators() {
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        Thread {
+            try {
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                val counts = SupabaseClient.fetchFollowerCounts(token)
+                val followed = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) SupabaseClient.fetchFollowingCreatorIds(userId, token) else emptySet()
+                val creators = mutableListOf<org.json.JSONObject>()
+                for (i in 0 until profiles.length()) {
+                    val p = profiles.getJSONObject(i)
+                    if (p.optString("id") != userId) creators.add(p)
+                }
+                runOnUiThread {
+                    if (creators.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("Discover creators")
+                            .setMessage("No other creator profiles yet. Invite people to join Nexora Video!")
+                            .setPositiveButton("OK", null).show()
+                        return@runOnUiThread
+                    }
+                    val labels = creators.map { p ->
+                        val id = p.optString("id")
+                        p.optString("display_name") + "  ·  @" + p.optString("username") + "\n" +
+                            (counts[id] ?: 0) + " followers" + if (followed.contains(id)) "  ·  Following" else ""
+                    }.toTypedArray()
+                    AlertDialog.Builder(this).setTitle("Discover creators")
+                        .setItems(labels) { _, which -> openCreatorProfile(creators[which].optString("id")) }
+                        .setNegativeButton("Close", null).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "Creators unavailable: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
+    private fun openCreatorProfile(creatorId: String) {
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        Thread {
+            try {
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                var p: org.json.JSONObject? = null
+                for (i in 0 until profiles.length()) if (profiles.getJSONObject(i).optString("id") == creatorId) p = profiles.getJSONObject(i)
+                val profile = p ?: throw IllegalStateException("Creator not found")
+                val counts = SupabaseClient.fetchFollowerCounts(token)
+                val following = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) SupabaseClient.fetchFollowingCreatorIds(userId, token).contains(creatorId) else false
+                val postRows = SupabaseClient.fetchCreatorVideos(creatorId, token)
+                runOnUiThread {
+                    val message = profile.optString("display_name") + "\n@" + profile.optString("username") +
+                        "\n" + (counts[creatorId] ?: 0) + " followers\n\n" + profile.optString("bio")
+                    val dialog = AlertDialog.Builder(this).setTitle("Creator profile").setMessage(message)
+                        .setPositiveButton(if (following) "Unfollow" else "Follow", null)
+                        .setNegativeButton("Close", null)
+                        .setNeutralButton("Videos (" + postRows.length() + ")") { _, _ -> loadCreatorFeed(creatorId) }.create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            if (token.isNullOrBlank() || userId.isNullOrBlank()) {
+                                dialog.dismiss()
+                                AlertDialog.Builder(this).setTitle("Sign in to follow")
+                                    .setMessage("Sign in to follow creators and build your Following feed.")
+                                    .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
+                                    .setNegativeButton("Cancel", null).show()
+                                return@setOnClickListener
+                            }
+                            Thread {
+                                try {
+                                    SupabaseClient.toggleFollow(creatorId, userId, token, following)
+                                    runOnUiThread { dialog.dismiss(); Toast.makeText(this, if (following) "Unfollowed creator." else "Now following creator!", Toast.LENGTH_SHORT).show() }
+                                } catch (e: Exception) {
+                                    runOnUiThread { Toast.makeText(this, "Follow failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                                }
+                            }.start()
+                        }
+                    }
+                    dialog.show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "Creator profile: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+            }
+        }.start()
+    }
+
+    private fun loadCreatorFeed(creatorId: String) {
+        val token = authPrefs.getString("access_token", null)
+        Thread {
+            try {
+                val rows = SupabaseClient.fetchCreatorVideos(creatorId, token)
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                var name = "@Creator"
+                for (i in 0 until profiles.length()) {
+                    val p = profiles.getJSONObject(i)
+                    if (p.optString("id") == creatorId) name = "@" + p.optString("username")
+                }
+                val result = mutableListOf<VideoPost>()
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    val url = row.optString("video_url")
+                    if (url.startsWith("https://")) {
+                        val likes = row.optJSONArray("nexora_video_likes")
+                        val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
+                        result.add(VideoPost(row.optString("title"), name, row.optString("description"), url, count.toString(), row.optString("id"), count, creatorId))
+                    }
+                }
+                runOnUiThread {
+                    videos = result
+                    videoAdapter.notifyDataSetChanged()
+                    pager.setCurrentItem(0, false)
+                    if (result.isNotEmpty()) playVideo(0) else Toast.makeText(this, "This creator hasn't uploaded videos yet.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "Creator videos: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+            }
+        }.start()
     }
 
     private fun showAccountDialog() {
