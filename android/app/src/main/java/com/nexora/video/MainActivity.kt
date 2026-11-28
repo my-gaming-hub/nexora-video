@@ -46,15 +46,15 @@ class MainActivity : Activity() {
     private var dataSaver = false
 
     private val videos = listOf(
-        VideoPost("Big Buck Bunny • Animated short", "@BlenderStudio",
-            "A sample short film playing inside Nexora Video. Swipe up for the next video.",
+        VideoPost("Flower • Nature clip", "@MDNStudio",
+            "A short close-up nature video. Swipe up for a different video.",
             "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "12.8K"),
-        VideoPost("Elephants Dream • Open movie", "@ProjectOrange",
-            "Another real streamed sample video. Nexora Video supports a vertical swipe feed.",
-            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "8,420"),
-        VideoPost("For Bigger Escapes • Video demo", "@NexoraPicks",
-            "A third sample clip for testing playback, scrolling and the player interface.",
-            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "5,106")
+        VideoPost("Sintel • Animated film trailer", "@BlenderFoundation",
+            "A fantasy animation trailer from the Blender open-movie project.",
+            "https://media.w3.org/2010/05/sintel/trailer.mp4", "8,420"),
+        VideoPost("Big Buck Bunny • Animation", "@BlenderFoundation",
+            "A separate animated short clip from the Blender Foundation.",
+            "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4", "5,106")
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
