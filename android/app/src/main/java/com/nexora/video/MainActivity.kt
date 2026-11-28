@@ -300,6 +300,13 @@ class MainActivity : Activity() {
                     background = rounded(0xCC0A1424.toInt(), 30, 0x668DBBFF.toInt())
                 }
                 thumbnail.addView(play, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
+                val typeBadge = text(if (post.videoType.equals("short", true)) "SHORT" else "VIDEO", 9f, Color.WHITE, true).apply {
+                    setPadding(dp(9), dp(6), dp(9), dp(6))
+                    background = rounded(0xCC071322.toInt(), 9)
+                }
+                thumbnail.addView(typeBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                    setMargins(0, dp(10), dp(10), 0)
+                })
                 card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(198)))
 
                 val details = LinearLayout(this).apply {
