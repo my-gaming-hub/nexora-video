@@ -1184,11 +1184,9 @@ class MainActivity : Activity() {
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         if (isOwner) {
-            val analytics = channelButton("▥  Analytics")
+            val analytics = channelButton("▥  Channel analytics")
             analytics.setOnClickListener {
-                AlertDialog.Builder(this).setTitle("Channel analytics")
-                    .setMessage("Videos published: $videoCount\nFollowers: $followerCount\nRecorded video plays: $viewCount")
-                    .setPositiveButton("Close", null).show()
+                showChannelAnalytics(displayName, username, posts, videoCount, followerCount, viewCount)
             }
             val edit = channelButton("✎  Edit channel")
             edit.setOnClickListener { editCreatorProfile(profile) }
@@ -1403,12 +1401,135 @@ class MainActivity : Activity() {
         setTypeface(null, Typeface.BOLD); setBackgroundColor(0xFF303030.toInt()); isClickable = true
     }
 
+    private fun showChannelAnalytics(
+        displayName: String,
+        username: String,
+        posts: org.json.JSONArray,
+        videoCount: Int,
+        followerCount: Int,
+        viewCount: Int
+    ) {
+        val bg = 0xFF080E19.toInt()
+        val panel = 0xFF111D2E.toInt()
+        fun card(label: String, value: String, note: String): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(15), dp(14), dp(15), dp(14))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(17).toFloat()
+                    setColor(panel)
+                    setStroke(dp(1), 0xFF263B58.toInt())
+                }
+                addView(text(label.uppercase(), 10f, 0xFF91A9C9.toInt(), true))
+                addView(text(value, 25f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, dp(3)) })
+                addView(text(note, 11f, 0xFF9EADC2.toInt()))
+            }
+        }
+        var totalLikes = 0
+        val recent = mutableListOf<Pair<String, Int>>()
+        for (i in 0 until posts.length()) {
+            val post = posts.optJSONObject(i) ?: continue
+            val likes = post.optJSONArray("nexora_video_likes")
+            val count = if (likes != null && likes.length() > 0) likes.optJSONObject(0)?.optInt("count", 0) ?: 0 else 0
+            totalLikes += count
+            recent.add(Pair(post.optString("title", "Untitled video"), count))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(12))
+            setBackgroundColor(bg)
+        }
+        root.addView(text("CREATOR STUDIO  /  ANALYTICS", 10f, 0xFF8FB9F5.toInt(), true).apply { letterSpacing = 0.1f })
+        root.addView(text(displayName, 23f, Color.WHITE, true).apply { setPadding(0, dp(7), 0, dp(2)) })
+        root.addView(text("@$username  ·  Channel performance", 12f, 0xFF9EADC2.toInt()).apply { setPadding(0, 0, 0, dp(16)) })
+        val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+        val metrics = listOf(
+            card("Followers", followerCount.toString(), "People following your channel"),
+            card("Published", videoCount.toString(), "Public videos and Shorts"),
+            card("Total likes", totalLikes.toString(), "Likes across loaded uploads"),
+            card("Video plays", viewCount.toString(), "Recorded plays in Nexora")
+        )
+        metrics.forEachIndexed { index, metric ->
+            val params = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = -2
+                columnSpec = android.widget.GridLayout.spec(index % 2, 1f)
+                rowSpec = android.widget.GridLayout.spec(index / 2)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            grid.addView(metric, params)
+        }
+        root.addView(grid)
+        root.addView(text("RECENT UPLOADS", 10f, 0xFF91A9C9.toInt(), true).apply {
+            letterSpacing = 0.1f
+            setPadding(0, dp(20), 0, dp(9))
+        })
+        if (recent.isEmpty()) {
+            root.addView(text("Your video performance will appear here after you publish.", 13f, 0xFF9EADC2.toInt()))
+        } else {
+            recent.take(5).forEachIndexed { index, item ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(11), dp(12), dp(11))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setColor(0xFF0D1726.toInt())
+                    }
+                    addView(text((index + 1).toString().padStart(2, '0'), 11f, 0xFF7FADEB.toInt(), true))
+                    addView(text(item.first, 13f, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(10), 0, dp(8), 0) },
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(text("♥  " + item.second, 12f, 0xFFB9CBE2.toInt(), true))
+                }
+                root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(root) }
+        val dialog = AlertDialog.Builder(this).setView(scroll).setPositiveButton("Done", null).create()
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(22).toFloat()
+            setColor(bg)
+            setStroke(dp(1), 0xFF263B58.toInt())
+        })
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF91BFFF.toInt())
+    }
+
     private fun editCreatorProfile(profile: org.json.JSONObject) {
-        val username = EditText(this).apply { hint = "Username"; setSingleLine(true); setText(profile.optString("username")) }
-        val display = EditText(this).apply { hint = "Display name"; setSingleLine(true); setText(profile.optString("display_name")) }
-        val bio = EditText(this).apply { hint = "Channel description"; minLines = 2; setText(profile.optString("bio")) }
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 4, 24, 0); addView(username); addView(display); addView(bio) }
-        val dialog = AlertDialog.Builder(this).setTitle("Edit channel").setView(form).setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
+        val bg = 0xFF080E19.toInt()
+        val panel = 0xFF0D1726.toInt()
+        fun field(hintText: String, value: String, multiline: Boolean = false): EditText {
+            return EditText(this).apply {
+                hint = hintText
+                setText(value)
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xFF71829B.toInt())
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                if (multiline) { minLines = 3; maxLines = 5 } else setSingleLine(true)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(13).toFloat()
+                    setColor(panel)
+                    setStroke(dp(1), 0xFF2A3B55.toInt())
+                }
+            }
+        }
+        val username = field("Username", profile.optString("username"))
+        val display = field("Channel display name", profile.optString("display_name"))
+        val bio = field("Tell viewers about your channel", profile.optString("bio"), true)
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+            addView(text("CHANNEL IDENTITY", 10f, 0xFF91B9F0.toInt(), true).apply { letterSpacing = 0.1f })
+            addView(username, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+            addView(text("DISPLAY NAME", 10f, 0xFF91B9F0.toInt(), true).apply { setPadding(0, dp(16), 0, 0) })
+            addView(display, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
+            addView(text("CHANNEL DESCRIPTION", 10f, 0xFF91B9F0.toInt(), true).apply { setPadding(0, dp(16), 0, 0) })
+            addView(bio, LinearLayout.LayoutParams(-1, dp(112)).apply { topMargin = dp(8) })
+            addView(text("Your username must be 3–24 characters: letters, numbers or underscores.", 11f, 0xFF91A3BC.toInt()).apply { setPadding(0, dp(12), 0, 0) })
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Customize your channel").setView(form)
+            .setPositiveButton("Save changes", null).setNegativeButton("Cancel", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val u = username.text.toString().trim().lowercase()
@@ -1418,17 +1539,32 @@ class MainActivity : Activity() {
                 val access = authPrefs.getString("access_token", null)
                 val id = authPrefs.getString("user_id", null)
                 if (access.isNullOrBlank() || id.isNullOrBlank()) return@setOnClickListener
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 Thread {
                     try {
                         SupabaseClient.updateCreatorProfile(id, access, u, d, bio.text.toString().trim())
-                        runOnUiThread { dialog.dismiss(); Toast.makeText(this, "Channel updated.", Toast.LENGTH_SHORT).show(); openCreatorProfile(id) }
+                        runOnUiThread {
+                            dialog.dismiss()
+                            Toast.makeText(this, "Channel updated.", Toast.LENGTH_SHORT).show()
+                            openCreatorProfile(id)
+                        }
                     } catch (e: Exception) {
-                        runOnUiThread { Toast.makeText(this, "Could not update channel: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                        runOnUiThread {
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                            Toast.makeText(this, "Could not update channel: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                        }
                     }
                 }.start()
             }
         }
         dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(22).toFloat()
+            setColor(bg)
+            setStroke(dp(1), 0xFF263B58.toInt())
+        })
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF91BFFF.toInt())
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9EADC2.toInt())
     }
 
     private fun loadCreatorFeed(creatorId: String) {
