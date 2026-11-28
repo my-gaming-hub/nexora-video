@@ -57,17 +57,9 @@ class MainActivity : Activity() {
     private var loopVideo = false
     private var dataSaver = false
 
-    private var videos = listOf(
-        VideoPost("Flower • Nature clip", "@MDNStudio",
-            "A short close-up nature video. Swipe up for a different video.",
-            "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4", "12.8K"),
-        VideoPost("Sintel • Animated film trailer", "@BlenderFoundation",
-            "A fantasy animation trailer from the Blender open-movie project.",
-            "https://media.w3.org/2010/05/sintel/trailer.mp4", "8,420"),
-        VideoPost("Big Buck Bunny • Animation", "@BlenderFoundation",
-            "A separate animated short clip from the Blender Foundation.",
-            "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4", "5,106")
-    )
+    // Only creator-uploaded, published Nexora posts belong in the feed.
+    // No demo clips or external sample videos are bundled.
+    private var videos: List<VideoPost> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -408,20 +400,19 @@ class MainActivity : Activity() {
                     }
                 }
                 runOnUiThread {
+                    // Replace the feed with exactly what the backend returned.
+                    // An empty response must stay empty; never fall back to demo clips.
+                    videos = remote
+                    likedPostIds = likedIds.toMutableSet()
+                    if (::videoAdapter.isInitialized && watchingVideo && remote.isNotEmpty()) {
+                        videoAdapter.notifyDataSetChanged()
+                        pager.setCurrentItem(0, false)
+                        playVideo(0)
+                    } else {
+                        showFeed()
+                    }
                     if (remote.isNotEmpty()) {
-                        videos = remote
-                        likedPostIds = likedIds.toMutableSet()
-                        if (::videoAdapter.isInitialized && watchingVideo) {
-                            videoAdapter.notifyDataSetChanged()
-                            pager.setCurrentItem(0, false)
-                            playVideo(0)
-                        } else {
-                            showFeed()
-                        }
-                        Toast.makeText(this, "Loaded ${remote.size} creator video(s).", Toast.LENGTH_SHORT).show()
-                    } else if (followingOnly) {
-                        videos = emptyList()
-                        if (::videoAdapter.isInitialized && watchingVideo) videoAdapter.notifyDataSetChanged() else showFeed()
+                        Toast.makeText(this, "Loaded ${remote.size} uploaded Nexora video(s).", Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Exception) {
