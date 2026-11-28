@@ -35,6 +35,10 @@ class MainActivity : Activity() {
     private lateinit var pager: ViewPager2
     private var liked = mutableSetOf<Int>()
     private var currentMode = "For You"
+    private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
+    private var autoplay = true
+    private var loopVideo = false
+    private var dataSaver = false
 
     private val videos = listOf(
         VideoPost("Big Buck Bunny • Animated short", "@BlenderStudio",
@@ -53,6 +57,10 @@ class MainActivity : Activity() {
         window.statusBarColor = background
         window.navigationBarColor = background
         player = ExoPlayer.Builder(this).build()
+        autoplay = prefs.getBoolean("autoplay", true)
+        loopVideo = prefs.getBoolean("loop_video", false)
+        dataSaver = prefs.getBoolean("data_saver", false)
+        applyPlaybackPreferences()
         showFeed()
     }
 
@@ -77,7 +85,11 @@ class MainActivity : Activity() {
         }
         header.addView(text("NEXORA", 23f, Color.WHITE, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(text("VIDEO  •  JB", 12f, blue, true))
+        val gear = text("⚙  SETTINGS", 11f, blue, true).apply {
+            setPadding(10, 10, 4, 10)
+            setOnClickListener { showSettings() }
+        }
+        header.addView(gear)
         root.addView(header)
 
         val modeRow = LinearLayout(this).apply {
@@ -242,7 +254,7 @@ class MainActivity : Activity() {
         player.stop()
         player.setMediaItem(MediaItem.fromUri(videos[position].videoUrl))
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = autoplay
     }
 
     private fun chooseVideo() {
@@ -271,9 +283,65 @@ class MainActivity : Activity() {
 
     private fun showProfile() {
         AlertDialog.Builder(this)
-            .setTitle("Nexora creator profile")
-            .setMessage("JB • Nexora Video\n\nYour profile, channel, subscriptions and uploaded videos will be connected after account and backend development.")
-            .setPositiveButton("Back", null).show()
+            .setTitle("JB  ✓  OWNER")
+            .setMessage("NEXORA VIDEO\\nFounder & Owner\\n\\nJB Creation • Official app owner\\n\\nYour creator profile and public channel will be linked to a secure account when sign-in is connected.")
+            .setItems(arrayOf("Settings", "Sign in / Create account", "About Nexora Video")) { _, which ->
+                when (which) {
+                    0 -> showSettings()
+                    1 -> showAccountSetupInfo()
+                    2 -> AlertDialog.Builder(this).setTitle("Nexora Video")
+                        .setMessage("A YouTube + Shorts experience by JB Creation. Version 1.0")
+                        .setPositiveButton("Close", null).show()
+                }
+            }.show()
+    }
+
+    private fun showSettings() {
+        val labels = arrayOf("Autoplay videos", "Loop current video", "Data saver (limit video quality)")
+        val checked = booleanArrayOf(autoplay, loopVideo, dataSaver)
+        AlertDialog.Builder(this)
+            .setTitle("Nexora Video settings")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                when (which) {
+                    0 -> {
+                        autoplay = isChecked
+                        prefs.edit().putBoolean("autoplay", autoplay).apply()
+                        if (autoplay) player.play() else player.pause()
+                    }
+                    1 -> {
+                        loopVideo = isChecked
+                        prefs.edit().putBoolean("loop_video", loopVideo).apply()
+                        applyPlaybackPreferences()
+                    }
+                    2 -> {
+                        dataSaver = isChecked
+                        prefs.edit().putBoolean("data_saver", dataSaver).apply()
+                        applyPlaybackPreferences()
+                    }
+                }
+            }
+            .setPositiveButton("Done", null)
+            .setNeutralButton("About") { _, _ ->
+                AlertDialog.Builder(this).setTitle("Made by JB")
+                    .setMessage("Nexora Video • JB Creation\\nBuilt for creators and viewers.")
+                    .setPositiveButton("OK", null).show()
+            }.show()
+    }
+
+    private fun applyPlaybackPreferences() {
+        if (!::player.isInitialized) return
+        player.repeatMode = if (loopVideo) ExoPlayer.REPEAT_MODE_ONE else ExoPlayer.REPEAT_MODE_OFF
+        val builder = player.trackSelectionParameters.buildUpon()
+        if (dataSaver) builder.setMaxVideoSize(480, 854)
+        else builder.setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+        player.trackSelectionParameters = builder.build()
+    }
+
+    private fun showAccountSetupInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("Nexora account")
+            .setMessage("Email sign-in, secure profiles, creator channels, subscriptions and owner permissions need a connected authentication backend. I won't create a pretend login that cannot securely save or verify accounts. The next step is connecting the app to your Supabase project.")
+            .setPositiveButton("OK", null).show()
     }
 
     override fun onPause() {
