@@ -94,7 +94,9 @@ object SupabaseClient {
         userId: String,
         accessToken: String,
         title: String,
-        description: String
+        description: String,
+        videoType: String = "video",
+        thumbnailBytes: ByteArray? = null
     ): String {
         val mime = resolver.getType(uri) ?: "video/mp4"
         if (mime !in listOf("video/mp4", "video/webm", "video/quicktime")) {
@@ -144,9 +146,32 @@ object SupabaseClient {
         } finally { connection.disconnect() }
 
         val publicUrl = "$PROJECT_URL/storage/v1/object/public/nexora-video/$objectPath"
+        var thumbnailUrl: String? = null
+        if (thumbnailBytes != null && thumbnailBytes.isNotEmpty()) {
+            val thumbPath = userId + "/" + UUID.randomUUID().toString() + ".jpg"
+            val thumbConnection = (URL(PROJECT_URL + "/storage/v1/object/nexora-video/" + thumbPath).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("apikey", PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer " + accessToken)
+                setRequestProperty("Content-Type", "image/jpeg")
+                setRequestProperty("x-upsert", "false")
+            }
+            try {
+                thumbConnection.outputStream.use { it.write(thumbnailBytes) }
+                val thumbStatus = thumbConnection.responseCode
+                val thumbRaw = (if (thumbStatus in 200..299) thumbConnection.inputStream else thumbConnection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (thumbStatus !in 200..299) throw IllegalStateException("Thumbnail upload failed (" + thumbStatus + "): " + thumbRaw)
+                thumbnailUrl = PROJECT_URL + "/storage/v1/object/public/nexora-video/" + thumbPath
+            } finally { thumbConnection.disconnect() }
+        }
         val post = JSONObject()
             .put("user_id", userId).put("title", title).put("description", description)
-            .put("video_url", publicUrl).put("visibility", "public").put("status", "published")
+            .put("video_url", publicUrl).put("video_type", videoType)
+            .put("visibility", "public").put("status", "published")
+        if (!thumbnailUrl.isNullOrBlank()) post.put("thumbnail_url", thumbnailUrl)
         val postConnection = (URL("$PROJECT_URL/rest/v1/nexora_video_posts").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15000
