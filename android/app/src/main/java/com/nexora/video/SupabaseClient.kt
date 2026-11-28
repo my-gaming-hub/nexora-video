@@ -59,6 +59,31 @@ object SupabaseClient {
         }
     }
 
+
+    fun fetchPublicVideos(accessToken: String?): org.json.JSONArray {
+        val query = "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at&status=eq.published&visibility=eq.public&order=created_at.desc"
+        val connection = (URL(PROJECT_URL + query).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer ${accessToken ?: PUBLISHABLE_KEY}")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
+                throw IllegalStateException("Video feed request failed ($status): $detail")
+            }
+            return org.json.JSONArray(raw)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun parseAuth(json: JSONObject): AuthResult {
         val user = json.optJSONObject("user") ?: json
         val access = json.optString("access_token").takeIf { it.isNotBlank() }
