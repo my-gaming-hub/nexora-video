@@ -1,131 +1,288 @@
 package com.nexora.video
 
 import android.app.Activity
-import android.os.Bundle
+import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
+
+data class VideoPost(
+    val title: String,
+    val creator: String,
+    val description: String,
+    val videoUrl: String,
+    val likes: String
+)
 
 class MainActivity : Activity() {
-    private val pageBackground = Color.rgb(7, 10, 20)
-    private val surface = Color.rgb(17, 23, 40)
-    private val blue = Color.rgb(45, 130, 255)
-    private lateinit var feed: LinearLayout
+    private val background = Color.rgb(7, 10, 20)
+    private val blue = Color.rgb(48, 132, 255)
+    private lateinit var player: ExoPlayer
+    private lateinit var pager: ViewPager2
+    private var liked = mutableSetOf<Int>()
+    private var currentMode = "For You"
+
+    private val videos = listOf(
+        VideoPost("Big Buck Bunny • Animated short", "@BlenderStudio",
+            "A sample short film playing inside Nexora Video. Swipe up for the next video.",
+            "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "12.8K"),
+        VideoPost("Elephants Dream • Open movie", "@ProjectOrange",
+            "Another real streamed sample video. Nexora Video supports a vertical swipe feed.",
+            "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "8,420"),
+        VideoPost("For Bigger Escapes • Video demo", "@NexoraPicks",
+            "A third sample clip for testing playback, scrolling and the player interface.",
+            "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4", "5,106")
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showHome()
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        player = ExoPlayer.Builder(this).build()
+        showFeed()
     }
 
-    private fun makeText(value: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(this).apply {
             text = value
             textSize = size
             setTextColor(color)
             if (bold) setTypeface(null, Typeface.BOLD)
-            setPadding(0, 6, 0, 6)
+            setPadding(0, 4, 0, 4)
         }
 
-    private fun showHome() {
+    private fun showFeed() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(pageBackground)
-            setPadding(18, 18, 18, 10)
+            setBackgroundColor(background)
+            setPadding(12, 8, 12, 4)
         }
-
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(makeText("NEXORA", 25f, Color.WHITE, true),
+        header.addView(text("NEXORA", 23f, Color.WHITE, true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(makeText("VIDEO  •  JB", 12f, blue, true))
+        header.addView(text("VIDEO  •  JB", 12f, blue, true))
         root.addView(header)
-        root.addView(makeText("Discover. Watch. Create.", 14f, Color.LTGRAY))
 
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("For You", "Following", "Shorts").forEach { label ->
-            val button = Button(this).apply {
-                text = label
-                setTextColor(Color.WHITE)
-                setBackgroundColor(surface)
-                setOnClickListener {
-                    message(label, "The $label feed will be connected when the video backend is added.")
-                }
-            }
-            tabs.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                setMargins(3, 8, 3, 12)
-            })
-        }
-        root.addView(tabs)
-
-        val scroll = ScrollView(this)
-        feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(feed)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        addCard("Welcome to Nexora Video",
-            "Your new home for videos and short clips.", "NEXORA VIDEO • INTRO")
-        addCard("Built for creators",
-            "Long-form videos and vertical shorts in one place.", "CREATOR SPOTLIGHT")
-        addCard("What's coming",
-            "Accounts, channels, uploads, likes, comments and subscriptions.", "ROADMAP")
-
-        val navigation = LinearLayout(this).apply {
+        val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        listOf("Home", "Shorts", "Create", "Profile").forEach { label ->
-            val button = Button(this).apply {
-                text = label
-                setTextColor(if (label == "Home") blue else Color.WHITE)
-                setBackgroundColor(pageBackground)
+        listOf("For You", "Following", "Shorts").forEach { mode ->
+            val tab = TextView(this).apply {
+                text = mode
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(if (mode == currentMode) Color.WHITE else Color.LTGRAY)
+                setTypeface(null, if (mode == currentMode) Typeface.BOLD else Typeface.NORMAL)
+                setPadding(12, 10, 12, 10)
                 setOnClickListener {
-                    val detail = when (label) {
-                        "Create" -> "Video recording and upload tools are planned for the next stage."
-                        "Profile" -> "Creator profiles and channels will be added with accounts."
-                        else -> "$label is part of the Nexora Video app."
+                    currentMode = mode
+                    for (i in 0 until modeRow.childCount) {
+                        val child = modeRow.getChildAt(i) as TextView
+                        child.setTextColor(if (child.text == mode) Color.WHITE else Color.LTGRAY)
+                        child.setTypeface(null, if (child.text == mode) Typeface.BOLD else Typeface.NORMAL)
                     }
-                    message(label, detail)
+                    pager.setCurrentItem(0, true)
+                    Toast.makeText(this@MainActivity, "${mode} video feed", Toast.LENGTH_SHORT).show()
                 }
             }
-            navigation.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+            modeRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        root.addView(navigation)
-        setContentView(root)
-    }
+        root.addView(modeRow)
 
-    private fun addCard(title: String, description: String, tag: String) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(surface)
-            setPadding(14, 14, 14, 14)
+        pager = ViewPager2(this).apply {
+            orientation = ViewPager2.ORIENTATION_VERTICAL
+            offscreenPageLimit = 1
         }
-        val preview = TextView(this).apply {
-            text = "▶\n\n$tag"
-            gravity = Gravity.CENTER
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(25, 42, 72))
-            minHeight = 155
-        }
-        card.addView(preview, LinearLayout.LayoutParams(-1, -2))
-        card.addView(makeText(title, 18f, Color.WHITE, true))
-        card.addView(makeText(description, 13f, Color.LTGRAY))
-        feed.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            setMargins(0, 8, 0, 12)
+        pager.adapter = VideoAdapter()
+        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                playVideo(position)
+            }
         })
+        root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(background)
+        }
+        listOf("⌂\nHome", "▶\nShorts", "+\nCreate", "◉\nProfile").forEachIndexed { index, label ->
+            val item = TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(if (index == 0) blue else Color.WHITE)
+                setPadding(4, 7, 4, 7)
+                setOnClickListener {
+                    when (index) {
+                        0 -> pager.setCurrentItem(0, true)
+                        1 -> {
+                            currentMode = "Shorts"
+                            pager.setCurrentItem(0, true)
+                            Toast.makeText(this@MainActivity, "Shorts feed selected", Toast.LENGTH_SHORT).show()
+                        }
+                        2 -> chooseVideo()
+                        3 -> showProfile()
+                    }
+                }
+            }
+            bottom.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(bottom)
+        setContentView(root)
+        pager.post { playVideo(0) }
     }
 
-    private fun message(title: String, detail: String) {
-        android.app.AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(detail)
-            .setPositiveButton("OK", null)
-            .show()
+    private inner class VideoAdapter : RecyclerView.Adapter<VideoHolder>() {
+        override fun getItemCount() = videos.size
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): VideoHolder {
+            val frame = FrameLayout(this@MainActivity).apply {
+                layoutParams = RecyclerView.LayoutParams(-1, -1)
+                setBackgroundColor(Color.BLACK)
+            }
+            val playerView = PlayerView(this@MainActivity).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                setShutterBackgroundColor(Color.BLACK)
+            }
+            frame.addView(playerView, FrameLayout.LayoutParams(-1, -1))
+            return VideoHolder(frame, playerView)
+        }
+
+        override fun onBindViewHolder(holder: VideoHolder, position: Int) {
+            val post = videos[position]
+            holder.playerView.player = player
+            while (holder.frame.childCount > 1) holder.frame.removeViewAt(1)
+
+            val info = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(14, 12, 14, 16)
+                setBackgroundColor(0x99060A14.toInt())
+            }
+            info.addView(text(post.creator + "  ✓", 15f, Color.WHITE, true))
+            info.addView(text(post.title, 17f, Color.WHITE, true))
+            info.addView(text(post.description, 12f, Color.LTGRAY))
+            val infoParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+            infoParams.setMargins(0, 0, 76, 0)
+            holder.frame.addView(info, infoParams)
+
+            val actions = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(4, 8, 4, 8)
+                setBackgroundColor(0x44000000)
+            }
+            val like = actionText(if (liked.contains(position)) "♥\n${post.likes}" else "♡\n${post.likes}",
+                if (liked.contains(position)) 0xFFFF5D8F.toInt() else Color.WHITE)
+            like.setOnClickListener {
+                if (liked.contains(position)) liked.remove(position) else liked.add(position)
+                notifyItemChanged(position)
+            }
+            actions.addView(like)
+            val comment = actionText("●\nComment", Color.WHITE)
+            comment.setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Comments")
+                    .setMessage("Comments will be enabled when Nexora accounts and the backend are connected.")
+                    .setPositiveButton("OK", null).show()
+            }
+            actions.addView(comment)
+            val share = actionText("↗\nShare", Color.WHITE)
+            share.setOnClickListener {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "Watch ${post.title} on Nexora Video.")
+                }
+                startActivity(Intent.createChooser(send, "Share video"))
+            }
+            actions.addView(share)
+            val actionParams = FrameLayout.LayoutParams(70, -2, Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+            actionParams.setMargins(0, 0, 4, 34)
+            holder.frame.addView(actions, actionParams)
+
+            holder.playerView.setOnClickListener {
+                if (player.isPlaying) player.pause() else player.play()
+            }
+        }
+    }
+
+    private class VideoHolder(val frame: FrameLayout, val playerView: PlayerView) :
+        RecyclerView.ViewHolder(frame)
+
+    private fun actionText(label: String, color: Int) = TextView(this).apply {
+        text = label
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setTextColor(color)
+        setPadding(4, 12, 4, 12)
+        isClickable = true
+    }
+
+    private fun playVideo(position: Int) {
+        if (!::player.isInitialized || position !in videos.indices) return
+        player.stop()
+        player.setMediaItem(MediaItem.fromUri(videos[position].videoUrl))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    private fun chooseVideo() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+        }
+        try {
+            startActivityForResult(intent, 100)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Video picker is unavailable on this device.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Legacy callback kept for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 100 && resultCode == RESULT_OK && data?.data != null) {
+            AlertDialog.Builder(this)
+                .setTitle("Video selected")
+                .setMessage("Your clip is selected on this device. Online publishing needs the Nexora upload backend, which is the next development stage.")
+                .setPositiveButton("OK", null)
+                .show()
+        }
+    }
+
+    private fun showProfile() {
+        AlertDialog.Builder(this)
+            .setTitle("Nexora creator profile")
+            .setMessage("JB • Nexora Video\n\nYour profile, channel, subscriptions and uploaded videos will be connected after account and backend development.")
+            .setPositiveButton("Back", null).show()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::player.isInitialized) player.pause()
+    }
+
+    override fun onDestroy() {
+        if (::player.isInitialized) player.release()
+        super.onDestroy()
     }
 }
