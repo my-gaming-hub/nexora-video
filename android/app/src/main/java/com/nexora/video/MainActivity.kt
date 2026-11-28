@@ -28,6 +28,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.RecyclerView
@@ -71,7 +72,15 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = background
         window.navigationBarColor = background
-        player = ExoPlayer.Builder(this).build()
+        val quickStartLoadControl = DefaultLoadControl.Builder()
+            // Start rendering quickly on mobile connections; continue buffering in
+            // the background so playback remains stable after the first frame.
+            .setBufferDurationsMs(1500, 15000, 250, 600)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        player = ExoPlayer.Builder(this)
+            .setLoadControl(quickStartLoadControl)
+            .build()
         autoplay = prefs.getBoolean("autoplay", true)
         loopVideo = prefs.getBoolean("loop_video", false)
         dataSaver = prefs.getBoolean("data_saver", false)
@@ -1021,7 +1030,9 @@ class MainActivity : Activity() {
     private fun playVideo(position: Int) {
         if (!::player.isInitialized || position !in videos.indices) return
         val post = videos[position]
-        if (autoplay && !post.postId.isNullOrBlank() && recordedViewIds.add(post.postId)) {
+        val isShortsPlayback = preShortsVideos != null
+        val shouldAutoplay = autoplay || isShortsPlayback
+        if (shouldAutoplay && !post.postId.isNullOrBlank() && recordedViewIds.add(post.postId)) {
             val token = authPrefs.getString("access_token", null)
             val userId = authPrefs.getString("user_id", null)
             Thread {
@@ -1030,10 +1041,11 @@ class MainActivity : Activity() {
             }.start()
         }
         attachPlayerToPage(position)
-        player.stop()
-        player.setMediaItem(MediaItem.fromUri(post.videoUrl))
+        // Replacing the media item resets the old item itself. Calling stop()
+        // first forces an unnecessary teardown and makes Shorts feel sluggish.
+        player.playWhenReady = shouldAutoplay
+        player.setMediaItem(MediaItem.fromUri(post.videoUrl), true)
         player.prepare()
-        player.playWhenReady = autoplay
     }
 
     private fun chooseVideo() {
