@@ -64,7 +64,7 @@ object SupabaseClient {
 
 
     fun fetchPublicVideos(accessToken: String?): org.json.JSONArray {
-        val query = "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at&status=eq.published&visibility=eq.public&order=created_at.desc"
+        val query = "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&order=created_at.desc"
         val connection = (URL(PROJECT_URL + query).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
