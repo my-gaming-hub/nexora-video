@@ -2,6 +2,7 @@ package com.nexora.video
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
@@ -614,9 +615,7 @@ class MainActivity : Activity() {
         val token = authPrefs.getString("access_token", null)
         val userId = authPrefs.getString("user_id", null)
         if (postId.isNullOrBlank()) {
-            AlertDialog.Builder(this).setTitle("Comments")
-                .setMessage("Comments are available on creator uploads.")
-                .setPositiveButton("OK", null).show()
+            Toast.makeText(this, "Comments are available on creator uploads.", Toast.LENGTH_SHORT).show()
             return
         }
         if (token.isNullOrBlank() || userId.isNullOrBlank()) {
@@ -626,69 +625,271 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null).show()
             return
         }
-        Toast.makeText(this, "Loading comments…", Toast.LENGTH_SHORT).show()
-        Thread {
-            try {
-                val rows = SupabaseClient.fetchComments(postId, token)
-                runOnUiThread {
-                    val commentsText = if (rows.length() == 0) "No comments yet. Be the first to comment!" else
-                        (0 until rows.length()).joinToString("\n\n") { i ->
-                            val row = rows.getJSONObject(i)
-                            "@${row.optString("user_id").take(8)}\n${row.optString("body")}"
-                        }
-                    val commentInput = EditText(this).apply {
-                        hint = "Write a comment…"
-                        minLines = 2
-                        maxLines = 4
-                    }
-                    val content = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(24, 4, 24, 0)
-                        addView(text(commentsText, 13f, Color.WHITE))
-                        addView(commentInput, LinearLayout.LayoutParams(-1, -2))
-                    }
-                    val dialog = AlertDialog.Builder(this)
-                        .setTitle("Comments • ${rows.length()}")
-                        .setView(content)
-                        .setPositiveButton("Post", null)
-                        .setNegativeButton("Close", null)
-                        .create()
-                    dialog.setOnShowListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            val body = commentInput.text.toString().trim()
-                            if (body.isBlank()) {
-                                commentInput.error = "Write something first"
-                                return@setOnClickListener
-                            }
-                            if (body.length > 2000) {
-                                commentInput.error = "Maximum 2,000 characters"
-                                return@setOnClickListener
-                            }
-                            dialog.dismiss()
-                            Thread {
-                                try {
-                                    SupabaseClient.addComment(postId, userId, token, body)
-                                    runOnUiThread { Toast.makeText(this, "Comment posted.", Toast.LENGTH_SHORT).show() }
-                                } catch (e: Exception) {
-                                    runOnUiThread {
-                                        AlertDialog.Builder(this).setTitle("Comment failed")
-                                            .setMessage(e.message ?: "Could not post comment.")
-                                            .setPositiveButton("OK", null).show()
-                                    }
-                                }
-                            }.start()
-                        }
-                    }
-                    dialog.show()
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    AlertDialog.Builder(this).setTitle("Comments unavailable")
-                        .setMessage(e.message ?: "Could not load comments.")
-                        .setPositiveButton("OK", null).show()
-                }
+
+        val dialog = Dialog(this)
+        val page = 0xFF080E19.toInt()
+        val panel = 0xFF111D2E.toInt()
+        val muted = 0xFF91A4BF.toInt()
+        val accent = 0xFF4B91FF.toInt()
+        fun surface(color: Int, radius: Int, stroke: Int = 0): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(radius).toFloat()
+                if (stroke != 0) setStroke(dp(1), stroke)
             }
-        }.start()
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            text(value, size, color, bold)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(12))
+            setBackgroundColor(page)
+        }
+        val handle = View(this).apply {
+            background = surface(0xFF52627A.toInt(), 8)
+        }
+        root.addView(handle, LinearLayout.LayoutParams(dp(42), dp(4)).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = dp(14)
+        })
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(label("Comments", 21f, Color.WHITE, true))
+        heading.addView(label(post.title.take(54), 11f, muted))
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = surface(panel, 20)
+        }
+        header.addView(close, LinearLayout.LayoutParams(dp(40), dp(40)))
+        root.addView(header)
+        val countLine = label("Loading conversation…", 12f, muted).apply {
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        root.addView(countLine)
+        val listScroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val commentList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        listScroll.addView(commentList)
+        root.addView(listScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, 0)
+            background = surface(page, 18, 0xFF263A56.toInt())
+        }
+        val input = EditText(this).apply {
+            hint = "Add a thoughtful comment…"
+            setHintTextColor(0xFF71839D.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            minLines = 1
+            maxLines = 4
+            setPadding(dp(13), dp(10), dp(8), dp(10))
+            background = null
+        }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        val send = TextView(this).apply {
+            text = "Send  ↑"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = surface(accent, 18)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+        }
+        composer.addView(send, LinearLayout.LayoutParams(-2, -2).apply {
+            setMargins(0, 0, dp(8), 0)
+        })
+        root.addView(composer)
+        dialog.setContentView(root)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(-1, (resources.displayMetrics.heightPixels * 0.82f).toInt())
+            setGravity(Gravity.BOTTOM)
+        }
+        close.setOnClickListener { dialog.dismiss() }
+
+        var newestFirst = true
+        var cachedRows = org.json.JSONArray()
+        var profileMap = emptyMap<String, org.json.JSONObject>()
+        fun renderComments() {
+            commentList.removeAllViews()
+            val ordered = (0 until cachedRows.length()).map { cachedRows.getJSONObject(it) }
+                .let { if (newestFirst) it.reversed() else it }
+            countLine.text = "${ordered.size} comments  ·  Newest first"
+            if (ordered.isEmpty()) {
+                val empty = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(18), dp(34), dp(18), dp(34))
+                    addView(label("Start the conversation", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+                    addView(label("Be the first to share your thoughts on this video.", 12f, muted).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(6), 0, 0)
+                    })
+                }
+                commentList.addView(empty)
+            }
+            ordered.forEach { row ->
+                val id = row.optString("id")
+                val authorId = row.optString("user_id")
+                val profile = profileMap[authorId]
+                val displayName = profile?.optString("display_name").orEmpty()
+                    .ifBlank { "Nexora creator" }
+                val username = profile?.optString("username").orEmpty()
+                val verified = profile?.optBoolean("is_verified", false) == true
+                val body = row.optString("body")
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(10), 0, dp(10))
+                }
+                val avatar = TextView(this).apply {
+                    text = displayName.trim().take(1).uppercase().ifBlank { "N" }
+                    textSize = 15f
+                    setTypeface(null, Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = surface(0xFF29466D.toInt(), 28)
+                }
+                item.addView(avatar, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                    marginEnd = dp(11)
+                })
+                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val nameRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                nameRow.addView(label(displayName, 13f, Color.WHITE, true))
+                if (verified) nameRow.addView(label("  ✓", 13f, 0xFF55A5FF.toInt(), true))
+                val handleText = if (username.isNotBlank()) "@$username" else "@${authorId.take(8)}"
+                nameRow.addView(label("  $handleText", 10f, muted))
+                details.addView(nameRow)
+                details.addView(label(body, 14f, 0xFFE5ECF7.toInt()).apply {
+                    setPadding(0, dp(5), 0, dp(5))
+                })
+                val time = row.optString("created_at").replace("T", " ").take(16)
+                details.addView(label(time, 10f, muted))
+                item.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                if (authorId == userId) {
+                    item.setOnLongClickListener {
+                        val actions = arrayOf("Edit comment", "Delete comment")
+                        AlertDialog.Builder(this@MainActivity).setItems(actions) { _, which ->
+                            if (which == 0) {
+                                val editor = EditText(this@MainActivity).apply {
+                                    setText(body)
+                                    setTextColor(Color.WHITE)
+                                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                                }
+                                AlertDialog.Builder(this@MainActivity).setTitle("Edit comment")
+                                    .setView(editor).setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Save") { _, _ ->
+                                        val updated = editor.text.toString().trim()
+                                        if (updated.isNotBlank() && updated.length <= 2000) Thread {
+                                            try {
+                                                SupabaseClient.updateComment(id, token, updated)
+                                                runOnUiThread { loadComments() }
+                                            } catch (e: Exception) {
+                                                runOnUiThread { Toast.makeText(this@MainActivity, e.message ?: "Update failed", Toast.LENGTH_LONG).show() }
+                                            }
+                                        }.start()
+                                    }.show()
+                            } else {
+                                AlertDialog.Builder(this@MainActivity).setTitle("Delete comment?")
+                                    .setMessage("This comment will be removed.")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Delete") { _, _ ->
+                                        Thread {
+                                            try {
+                                                SupabaseClient.deleteComment(id, token)
+                                                runOnUiThread { loadComments() }
+                                            } catch (e: Exception) {
+                                                runOnUiThread { Toast.makeText(this@MainActivity, e.message ?: "Delete failed", Toast.LENGTH_LONG).show() }
+                                            }
+                                        }.start()
+                                    }.show()
+                            }
+                        }.show()
+                        true
+                    }
+                }
+                commentList.addView(item)
+                val divider = View(this).apply { setBackgroundColor(0xFF1D2A3D.toInt()) }
+                commentList.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+        }
+        fun loadComments() {
+            countLine.text = "Refreshing comments…"
+            Thread {
+                try {
+                    val rows = SupabaseClient.fetchComments(postId, token)
+                    val ids = (0 until rows.length()).map { rows.getJSONObject(it).optString("user_id") }.toSet()
+                    val profiles = SupabaseClient.fetchCommentProfiles(ids, token)
+                    val map = (0 until profiles.length()).associate {
+                        val p = profiles.getJSONObject(it)
+                        p.optString("id") to p
+                    }
+                    runOnUiThread {
+                        cachedRows = rows
+                        profileMap = map
+                        renderComments()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { countLine.text = "Couldn't load comments: ${e.message ?: "connection error"}" }
+                }
+            }.start()
+        }
+        send.setOnClickListener {
+            val body = input.text.toString().trim()
+            if (body.isBlank()) {
+                input.error = "Write something first"
+                return@setOnClickListener
+            }
+            if (body.length > 2000) {
+                input.error = "Maximum 2,000 characters"
+                return@setOnClickListener
+            }
+            send.isEnabled = false
+            send.text = "Posting…"
+            Thread {
+                try {
+                    SupabaseClient.addComment(postId, userId, token, body)
+                    runOnUiThread {
+                        input.text.clear()
+                        send.isEnabled = true
+                        send.text = "Send  ↑"
+                        loadComments()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        send.isEnabled = true
+                        send.text = "Send  ↑"
+                        Toast.makeText(this, e.message ?: "Could not post comment", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
+        countLine.setOnClickListener {
+            newestFirst = !newestFirst
+            countLine.text = if (newestFirst) "Newest first  ·  tap to switch" else "Oldest first  ·  tap to switch"
+            renderComments()
+        }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(-1, (resources.displayMetrics.heightPixels * 0.82f).toInt())
+            setGravity(Gravity.BOTTOM)
+        }
+        loadComments()
     }
 
     private inner class VideoAdapter : RecyclerView.Adapter<VideoHolder>() {
