@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -68,8 +69,20 @@ class MainActivity : Activity() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 runOnUiThread {
-                    val detail = error.errorCodeName + ": " + (error.message ?: "unknown playback error")
-                    Toast.makeText(this@MainActivity, "Playback failed — $detail", Toast.LENGTH_LONG).show()
+                    // Expose the underlying HTTP response instead of only showing
+                    // ExoPlayer's generic "Source error" message.
+                    var cause: Throwable? = error
+                    var detail = error.errorCodeName + ": " + (error.message ?: "unknown playback error")
+                    while (cause != null) {
+                        if (cause is HttpDataSource.InvalidResponseCodeException) {
+                            detail = "HTTP ${cause.responseCode} — ${cause.message ?: "server rejected request"}"
+                            break
+                        }
+                        cause = cause.cause
+                    }
+                    val url = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+                    val message = "Playback failed — $detail" + if (url.isNotBlank()) "\\n$url" else ""
+                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 }
             }
         })
