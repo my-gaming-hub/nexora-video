@@ -232,11 +232,11 @@ class MainActivity : Activity() {
                     val row = rows.getJSONObject(i)
                     val url = row.optString("video_url")
                     if (url.startsWith("https://")) {
+                        val countArray = row.optJSONArray("nexora_video_likes")
+                        val count = if (countArray != null && countArray.length() > 0)
+                            countArray.getJSONObject(0).optInt("count", 0) else 0
+                        val postId = row.optString("id")
                         remote.add(
-                            val countArray = row.optJSONArray("nexora_video_likes")
-                            val count = if (countArray != null && countArray.length() > 0)
-                                countArray.getJSONObject(0).optInt("count", 0) else 0
-                            val postId = row.optString("id")
                             VideoPost(
                                 row.optString("title", "Nexora video"),
                                 "@Creator",
