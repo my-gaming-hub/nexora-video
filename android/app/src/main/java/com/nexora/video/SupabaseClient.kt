@@ -289,7 +289,7 @@ object SupabaseClient {
     fun fetchCreatorVideos(creatorId: String, accessToken: String?): org.json.JSONArray {
         val token = accessToken ?: PUBLISHABLE_KEY
         return org.json.JSONArray(restRequest(
-            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&user_id=eq.$creatorId&status=eq.published&visibility=eq.public&order=created_at.desc",
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,thumbnail_url,video_type,user_id,created_at,nexora_video_likes(count)&user_id=eq.$creatorId&status=eq.published&visibility=eq.public&order=created_at.desc",
             "GET", token
         ))
     }
@@ -298,7 +298,7 @@ object SupabaseClient {
         if (creatorIds.isEmpty()) return org.json.JSONArray()
         val ids = creatorIds.joinToString(",")
         return org.json.JSONArray(restRequest(
-            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&user_id=in.($ids)&status=eq.published&visibility=eq.public&order=created_at.desc",
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,thumbnail_url,video_type,user_id,created_at,nexora_video_likes(count)&user_id=in.($ids)&status=eq.published&visibility=eq.public&order=created_at.desc",
             "GET", accessToken
         ))
     }
