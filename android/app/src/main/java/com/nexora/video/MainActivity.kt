@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var watchingVideo = false
     private var preShortsVideos: List<VideoPost>? = null
     private var preSearchVideos: List<VideoPost>? = null
+    private var preSearchLikedPostIds: Set<String>? = null
     private var resumePlaybackOnForeground = false
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
     private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
@@ -187,6 +188,7 @@ class MainActivity : Activity() {
         watchingVideo = false
         preShortsVideos?.let { videos = it; preShortsVideos = null }
         preSearchVideos?.let { videos = it; preSearchVideos = null }
+        preSearchLikedPostIds?.let { likedPostIds = it.toMutableSet(); preSearchLikedPostIds = null }
         if (::player.isInitialized) player.pause()
 
         val page = 0xFF080E19.toInt()
@@ -1248,10 +1250,13 @@ class MainActivity : Activity() {
 
     private fun performSearch(query: String) {
         val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
         Toast.makeText(this, "Searching Nexora…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val videoRows = SupabaseClient.searchPublicVideos(query, token)
+                val searchLikedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank())
+                    SupabaseClient.fetchLikedPostIds(userId, token) else emptySet()
                 val creatorRows = SupabaseClient.searchCreatorProfiles(query, token)
                 val profiles = SupabaseClient.fetchCreatorProfiles(token)
                 val creatorNames = mutableMapOf<String, String>()
@@ -1301,8 +1306,9 @@ class MainActivity : Activity() {
                                     openCreatorProfile(creatorRows.getJSONObject(target.second).optString("id"))
                                 } else {
                                     preSearchVideos = videos
+                                    preSearchLikedPostIds = likedPostIds.toSet()
                                     videos = foundVideos
-                                    likedPostIds.clear()
+                                    likedPostIds = searchLikedIds.toMutableSet()
                                     showWatchScreen(target.second)
                                 }
                             }.setNegativeButton("Close", null).show()
