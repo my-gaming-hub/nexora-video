@@ -171,6 +171,9 @@ class MainActivity : Activity() {
                     if (option == "Following") {
                         currentMode = "Following"
                         loadRemoteVideos(true)
+                    } else if (option == "All") {
+                        currentMode = "For You"
+                        loadRemoteVideos(false)
                     } else {
                         currentMode = "For You"
                         showFeed()
