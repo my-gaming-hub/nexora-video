@@ -169,6 +169,73 @@ object SupabaseClient {
         return publicUrl
     }
 
+
+    private fun restRequest(path: String, method: String, accessToken: String, body: JSONObject? = null, prefer: String? = null): String {
+        val connection = (URL(PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            if (prefer != null) setRequestProperty("Prefer", prefer)
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
+                throw IllegalStateException("Nexora request failed ($status): $detail")
+            }
+            return raw
+        } finally { connection.disconnect() }
+    }
+
+    fun fetchLikedPostIds(userId: String, accessToken: String): Set<String> {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_likes?select=post_id&user_id=eq.$userId",
+            "GET", accessToken
+        ))
+        return (0 until rows.length()).map { rows.getJSONObject(it).optString("post_id") }.toSet()
+    }
+
+    fun toggleLike(postId: String, userId: String, accessToken: String, currentlyLiked: Boolean) {
+        if (currentlyLiked) {
+            restRequest(
+                "/rest/v1/nexora_video_likes?post_id=eq.$postId&user_id=eq.$userId",
+                "DELETE", accessToken, prefer = "return=minimal"
+            )
+        } else {
+            restRequest(
+                "/rest/v1/nexora_video_likes",
+                "POST", accessToken,
+                JSONObject().put("post_id", postId).put("user_id", userId),
+                "return=minimal"
+            )
+        }
+    }
+
+    fun fetchComments(postId: String, accessToken: String): org.json.JSONArray {
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_comments?select=id,user_id,body,created_at&post_id=eq.$postId&order=created_at.asc",
+            "GET", accessToken
+        ))
+    }
+
+    fun addComment(postId: String, userId: String, accessToken: String, body: String) {
+        restRequest(
+            "/rest/v1/nexora_video_comments",
+            "POST", accessToken,
+            JSONObject().put("post_id", postId).put("user_id", userId).put("body", body),
+            "return=minimal"
+        )
+    }
+
     private fun parseAuth(json: JSONObject): AuthResult {
         val user = json.optJSONObject("user") ?: json
         val access = json.optString("access_token").takeIf { it.isNotBlank() }
