@@ -58,6 +58,8 @@ class MainActivity : Activity() {
     private var homeSort = "All"
     private var watchingVideo = false
     private var preShortsVideos: List<VideoPost>? = null
+    private var preSearchVideos: List<VideoPost>? = null
+    private var resumePlaybackOnForeground = false
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
     private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
     private var autoplay = true
@@ -184,6 +186,7 @@ class MainActivity : Activity() {
     private fun showFeed() {
         watchingVideo = false
         preShortsVideos?.let { videos = it; preShortsVideos = null }
+        preSearchVideos?.let { videos = it; preSearchVideos = null }
         if (::player.isInitialized) player.pause()
 
         val page = 0xFF080E19.toInt()
@@ -1297,6 +1300,7 @@ class MainActivity : Activity() {
                                 if (target.first == "creator") {
                                     openCreatorProfile(creatorRows.getJSONObject(target.second).optString("id"))
                                 } else {
+                                    preSearchVideos = videos
                                     videos = foundVideos
                                     likedPostIds.clear()
                                     showWatchScreen(target.second)
@@ -2276,12 +2280,24 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        if (::player.isInitialized) player.pause()
+        if (::player.isInitialized) {
+            // Remember the user's actual playback state. Do not restart a video
+            // that they deliberately paused before leaving the app.
+            resumePlaybackOnForeground = player.playWhenReady &&
+                player.playbackState != Player.STATE_ENDED
+            player.pause()
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (::pager.isInitialized) pager.post { attachPlayerToPage(pager.currentItem); if (autoplay) player.play() }
+        if (resumePlaybackOnForeground && ::pager.isInitialized && ::player.isInitialized) {
+            resumePlaybackOnForeground = false
+            pager.post {
+                attachPlayerToPage(pager.currentItem)
+                player.play()
+            }
+        }
     }
 
     override fun onDestroy() {
