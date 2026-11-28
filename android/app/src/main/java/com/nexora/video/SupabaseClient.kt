@@ -196,6 +196,24 @@ object SupabaseClient {
         } finally { connection.disconnect() }
     }
 
+    fun searchPublicVideos(query: String, accessToken: String?): org.json.JSONArray {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        val encoded = java.net.URLEncoder.encode("%$query%", "UTF-8")
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&title=ilike.$encoded&order=created_at.desc&limit=30",
+            "GET", token
+        ))
+    }
+
+    fun searchCreatorProfiles(query: String, accessToken: String?): org.json.JSONArray {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        val encoded = java.net.URLEncoder.encode("%$query%", "UTF-8")
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_profiles?select=id,username,display_name,bio&or=(username.ilike.$encoded,display_name.ilike.$encoded)&order=display_name.asc&limit=30",
+            "GET", token
+        ))
+    }
+
     data class CreatorProfile(
         val id: String,
         val username: String,
