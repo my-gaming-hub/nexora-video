@@ -356,9 +356,21 @@ class MainActivity : Activity() {
     }
 
     private fun chooseVideo() {
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        if (token.isNullOrBlank() || userId.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("Sign in to upload")
+                .setMessage("Create or sign in to your Nexora account before publishing a video.")
+                .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try {
             startActivityForResult(intent, 100)
@@ -367,15 +379,72 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun confirmVideoDetails(uri: Uri) {
+        val titleInput = EditText(this).apply { hint = "Video title"; setSingleLine(true) }
+        val descriptionInput = EditText(this).apply { hint = "Description (optional)"; minLines = 2 }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 4, 24, 0)
+            addView(titleInput, LinearLayout.LayoutParams(-1, -2))
+            addView(descriptionInput, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Publish to Nexora Video")
+            .setMessage("MP4, WebM or MOV • Maximum 50 MB")
+            .setView(form)
+            .setPositiveButton("Upload", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = titleInput.text.toString().trim()
+                if (title.isBlank()) {
+                    titleInput.error = "Enter a video title"
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                uploadSelectedVideo(uri, title, descriptionInput.text.toString().trim())
+            }
+        }
+        dialog.show()
+    }
+
+    private fun uploadSelectedVideo(uri: Uri, title: String, description: String) {
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        if (token.isNullOrBlank() || userId.isNullOrBlank()) {
+            Toast.makeText(this, "Please sign in again before uploading.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Uploading video… keep Nexora Video open.", Toast.LENGTH_LONG).show()
+        Thread {
+            try {
+                SupabaseClient.uploadVideo(contentResolver, uri, userId, token, title, description)
+                runOnUiThread {
+                    Toast.makeText(this, "Video published! Refreshing feed…", Toast.LENGTH_LONG).show()
+                    loadRemoteVideos()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Upload failed")
+                        .setMessage(e.message ?: "Could not upload this video. Check your connection and sign-in.")
+                        .setPositiveButton("OK", null).show()
+                }
+            }
+        }.start()
+    }
+
     @Deprecated("Legacy callback kept for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 100 && resultCode == RESULT_OK && data?.data != null) {
-            AlertDialog.Builder(this)
-                .setTitle("Video selected")
-                .setMessage("Your clip is selected on this device. Online publishing needs the Nexora upload backend, which is the next development stage.")
-                .setPositiveButton("OK", null)
-                .show()
+            val uri = data.data!!
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri, data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            confirmVideoDetails(uri)
         }
     }
 
