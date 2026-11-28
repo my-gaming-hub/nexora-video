@@ -366,15 +366,31 @@ class MainActivity : Activity() {
     private fun showWatchScreen(index: Int) {
         if (index !in videos.indices) return
         watchingVideo = true
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF070D18.toInt()) }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(14, 8, 14, 8)
-            addView(text("‹", 32f, Color.WHITE).apply {
-                setPadding(4, 0, 22, 0); setOnClickListener { player.pause(); showFeed() }
-            })
-            addView(text("NEXORA VIDEO", 17f, Color.WHITE, true))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setBackgroundColor(0xFF0D1727.toInt())
         }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(0xFF1A2A40.toInt())
+            }
+            setOnClickListener { player.pause(); showFeed() }
+        }
+        toolbar.addView(back, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(13) })
+        val playerBrand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("NEXORA VIDEO", 15f, Color.WHITE, true).apply { letterSpacing = 0.08f })
+            addView(text("JB CREATION", 9f, 0xFF8CA6CA.toInt(), true).apply { letterSpacing = 0.14f })
+        }
+        toolbar.addView(playerBrand, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(text("NOW PLAYING", 9f, 0xFF8DBBFF.toInt(), true))
         root.addView(toolbar)
         pager = ViewPager2(this).apply { orientation = ViewPager2.ORIENTATION_VERTICAL; offscreenPageLimit = 1 }
         videoAdapter = VideoAdapter()
@@ -631,24 +647,34 @@ class MainActivity : Activity() {
 
             val info = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(14, 12, 14, 16)
-                setBackgroundColor(0x99060A14.toInt())
+                setPadding(dp(16), dp(14), dp(16), dp(18))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
+                    setColor(0xCC08111F.toInt())
+                    setStroke(dp(1), 0x335E91D4)
+                }
             }
-            val creatorLabel = text(post.creator + "  ✓  · View profile", 15f, Color.WHITE, true).apply {
+            info.addView(text("NEXORA CREATOR", 9f, 0xFF8DBBFF.toInt(), true).apply { letterSpacing = 0.16f })
+            val creatorLabel = text(post.creator + "  ✓  · View channel", 14f, Color.WHITE, true).apply {
+                setPadding(0, dp(4), 0, dp(5))
                 setOnClickListener { post.creatorId?.let { openCreatorProfile(it) } ?: discoverCreators() }
             }
             info.addView(creatorLabel)
-            info.addView(text(post.title, 17f, Color.WHITE, true))
-            info.addView(text(post.description, 12f, Color.LTGRAY))
+            info.addView(text(post.title, 16f, Color.WHITE, true))
+            if (post.description.isNotBlank()) info.addView(text(post.description, 12f, 0xFFD0D9E7.toInt()).apply { setPadding(0, dp(4), 0, 0) })
             val infoParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
-            infoParams.setMargins(0, 0, 76, 0)
+            infoParams.setMargins(dp(10), 0, dp(82), dp(12))
             holder.frame.addView(info, infoParams)
 
             val actions = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(4, 8, 4, 8)
-                setBackgroundColor(0x44000000)
+                setPadding(dp(5), dp(8), dp(5), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(0x77071322)
+                    setStroke(dp(1), 0x446B9AD6)
+                }
             }
             val postKey = post.postId
             val isLiked = postKey != null && likedPostIds.contains(postKey)
@@ -697,11 +723,16 @@ class MainActivity : Activity() {
 
     private fun actionText(label: String, color: Int) = TextView(this).apply {
         text = label
-        textSize = 12f
+        textSize = 11f
         gravity = Gravity.CENTER
+        setTypeface(null, Typeface.BOLD)
         setTextColor(color)
-        setPadding(4, 12, 4, 12)
+        setPadding(dp(4), dp(12), dp(4), dp(12))
         isClickable = true
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(0x33111F33)
+        }
     }
 
     private fun attachPlayerToPage(position: Int) {
@@ -757,17 +788,49 @@ class MainActivity : Activity() {
     }
 
     private fun confirmVideoDetails(uri: Uri) {
-        val titleInput = EditText(this).apply { hint = "Video title"; setSingleLine(true) }
-        val descriptionInput = EditText(this).apply { hint = "Description (optional)"; minLines = 2 }
+        val titleInput = EditText(this).apply {
+            hint = "Give your video a title"
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF71829B.toInt())
+            setPadding(dp(14), 0, dp(14), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(0xFF0A1220.toInt())
+                setStroke(dp(1), 0xFF2A3B55.toInt())
+            }
+        }
+        val descriptionInput = EditText(this).apply {
+            hint = "Tell viewers what this video is about"
+            minLines = 3
+            maxLines = 5
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF71829B.toInt())
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(0xFF0A1220.toInt())
+                setStroke(dp(1), 0xFF2A3B55.toInt())
+            }
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 4, 24, 0)
-            addView(titleInput, LinearLayout.LayoutParams(-1, -2))
-            addView(descriptionInput, LinearLayout.LayoutParams(-1, -2))
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+            addView(text("VIDEO TITLE", 10f, 0xFF9CBFFF.toInt(), true).apply { letterSpacing = 0.12f })
+            addView(titleInput, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(8) })
+            addView(text("DESCRIPTION", 10f, 0xFF9CBFFF.toInt(), true).apply {
+                letterSpacing = 0.12f
+                setPadding(0, dp(17), 0, 0)
+            })
+            addView(descriptionInput, LinearLayout.LayoutParams(-1, dp(112)).apply { topMargin = dp(8) })
+            addView(text("MP4, WebM or MOV  ·  Maximum 50 MB", 11f, 0xFF91A3BC.toInt()).apply {
+                setPadding(0, dp(14), 0, 0)
+            })
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Publish to Nexora Video")
-            .setMessage("MP4, WebM or MOV • Maximum 50 MB")
+            .setTitle("Publish a video")
             .setView(form)
             .setPositiveButton("Upload", null)
             .setNegativeButton("Cancel", null)
@@ -784,6 +847,13 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(22).toFloat()
+            setColor(0xFF111B2B.toInt())
+            setStroke(dp(1), 0xFF263852.toInt())
+        })
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF8DBBFF.toInt())
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9EADC2.toInt())
     }
 
     private fun uploadSelectedVideo(uri: Uri, title: String, description: String) {
