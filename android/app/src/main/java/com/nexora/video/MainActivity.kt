@@ -1079,20 +1079,50 @@ class MainActivity : Activity() {
         val username = profile.optString("username", "creator")
         val displayName = profile.optString("display_name").ifBlank { username }
         val bio = profile.optString("bio")
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF101010.toInt()) }
-        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(16, 10, 16, 10) }
-        toolbar.addView(text("‹", 34f, Color.WHITE).apply { setPadding(0, 0, 22, 0); setOnClickListener { showFeed(); loadRemoteVideos() } })
-        toolbar.addView(text("NEXORA VIDEO", 17f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(text("⌕   ⋮", 22f, Color.WHITE))
+        val pageColor = 0xFF080E19.toInt()
+        val panelColor = 0xFF111B2B.toInt()
+        fun profilePanel(fill: Int, radius: Int, stroke: Int = 0) =
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(radius).toFloat()
+                setColor(fill)
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pageColor) }
+        val toolbar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setBackgroundColor(0xFF0D1727.toInt())
+        }
+        toolbar.addView(TextView(this).apply {
+            text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = profilePanel(panelColor, 14, 0xFF253650.toInt())
+            setOnClickListener { showFeed(); loadRemoteVideos() }
+        }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(13) })
+        val profileBrand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("CREATOR CHANNEL", 14f, Color.WHITE, true).apply { letterSpacing = 0.08f })
+            addView(text("NEXORA VIDEO  ·  JB CREATION", 9f, 0xFF8CA6CA.toInt(), true))
+        }
+        toolbar.addView(profileBrand, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(text("⋮", 23f, 0xFFB9C6D8.toInt()))
         root.addView(toolbar)
 
         val scroll = android.widget.ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 24) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(26))
+        }
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = profilePanel(0xFF14243A.toInt(), 24, 0xFF263D5A.toInt())
+            setPadding(dp(17), dp(18), dp(17), dp(18))
+        }
         val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         identity.addView(TextView(this).apply {
             text = displayName.take(1).uppercase(); textSize = 27f; setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER; setTextColor(Color.WHITE); setBackgroundColor(0xFF344A66.toInt())
-        }, LinearLayout.LayoutParams(76, 76))
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = profilePanel(0xFF2B5689.toInt(), 40, 0xFF6BA6F4.toInt())
+        }, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
             addView(text(displayName, 25f, Color.WHITE, true))
@@ -1100,8 +1130,11 @@ class MainActivity : Activity() {
             addView(text("$followerCount followers  ·  $videoCount videos", 13f, 0xFFBDBDBD.toInt(), true))
         }
         identity.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(identity)
-        content.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFCCCCCC.toInt()).apply { setPadding(0, 16, 0, 14) })
+        banner.addView(identity)
+        banner.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFD0D9E7.toInt()).apply {
+            setPadding(0, dp(16), 0, dp(4))
+        })
+        content.addView(banner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         if (isOwner) {
@@ -1143,18 +1176,22 @@ class MainActivity : Activity() {
             }
             actions.addView(follow, LinearLayout.LayoutParams(-1, 48))
         }
-        content.addView(actions)
-        val community = channelButton("♧  Community")
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        val community = channelButton("♧  Community updates")
+        community.background = profilePanel(panelColor, 15, 0xFF263852.toInt())
+        community.setTextColor(0xFFDCE8F8.toInt())
         community.setOnClickListener { showCommunityPosts(creatorId, communityPosts, isOwner) }
-        content.addView(community, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 8 })
+        content.addView(community, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(16) })
 
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val gridArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun renderGrid() {
             tabs.removeAllViews()
             listOf("Home", "Videos", "Shorts", "Posts").forEach { tab ->
-                val item = text(tab, 14f, if (selectedTab == tab) Color.WHITE else 0xFFAAAAAA.toInt(), selectedTab == tab)
-                item.gravity = Gravity.CENTER; item.setPadding(8, 16, 8, 12)
+                val item = text(tab, 13f, if (selectedTab == tab) 0xFF9FC5FF.toInt() else 0xFF9EADC2.toInt(), selectedTab == tab)
+                item.gravity = Gravity.CENTER
+                item.setPadding(dp(5), dp(13), dp(5), dp(12))
+                if (selectedTab == tab) item.setBackgroundColor(0x221F6FD0)
                 item.setOnClickListener { selectedTab = tab; renderGrid() }
                 tabs.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
             }
@@ -1163,9 +1200,11 @@ class MainActivity : Activity() {
             listOf("Latest", "Popular", "Oldest").forEach { mode ->
                 val chip = TextView(this).apply {
                     text = mode; textSize = 12f; gravity = Gravity.CENTER
-                    setTextColor(if (sortMode == mode) Color.BLACK else Color.WHITE)
-                    setBackgroundColor(if (sortMode == mode) Color.WHITE else 0xFF303030.toInt())
-                    setPadding(14, 9, 14, 9); setOnClickListener { sortMode = mode; renderGrid() }
+                    setTextColor(if (sortMode == mode) 0xFF07101F.toInt() else 0xFFD1DCEE.toInt())
+                    background = profilePanel(if (sortMode == mode) 0xFF9FC5FF.toInt() else panelColor, 20,
+                        if (sortMode == mode) 0 else 0xFF263852.toInt())
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    setOnClickListener { sortMode = mode; renderGrid() }
                 }
                 sortRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 8 })
             }
@@ -1193,13 +1232,21 @@ class MainActivity : Activity() {
                 for (column in 0..1) {
                     if (index >= sorted.size) break
                     val post = sorted[index++]
-                    val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(5, 5, 5, 10); setOnClickListener { loadCreatorFeed(creatorId) } }
-                    val thumb = FrameLayout(this).apply { setBackgroundColor(0xFF26384D.toInt()) }
-                    thumb.addView(text("▶", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
-                    thumb.addView(text(post.optString("title", "Nexora video"), 12f, Color.WHITE, true).apply {
-                        setPadding(8, 4, 8, 8); setBackgroundColor(0x88000000.toInt())
+                    val tile = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(5), dp(7), dp(5), dp(12))
+                        setOnClickListener { loadCreatorFeed(creatorId) }
+                    }
+                    val thumb = FrameLayout(this).apply {
+                        background = profilePanel(0xFF17263C.toInt(), 15, 0xFF263D5A.toInt())
+                        clipToOutline = true
+                    }
+                    thumb.addView(text("▶", 25f, 0xFFDCEBFF.toInt(), true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
+                    thumb.addView(text(post.optString("title", "Nexora video"), 11f, Color.WHITE, true).apply {
+                        setPadding(dp(9), dp(5), dp(9), dp(8))
+                        setBackgroundColor(0x99071322.toInt())
                     }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-                    tile.addView(thumb, LinearLayout.LayoutParams(-1, 150))
+                    tile.addView(thumb, LinearLayout.LayoutParams(-1, dp(132)))
                     val likes = post.optJSONArray("nexora_video_likes")
                     val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
                     tile.addView(text("$count likes  ·  Video", 11f, 0xFFBBBBBB.toInt()))
