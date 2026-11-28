@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import java.io.ByteArrayOutputStream
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -16,6 +19,8 @@ import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.RadioGroup
+import android.widget.RadioButton
 import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -815,6 +820,12 @@ class MainActivity : Activity() {
                 setStroke(dp(1), 0xFF2A3B55.toInt())
             }
         }
+        val typeGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.HORIZONTAL
+            val shortOption = RadioButton(this@MainActivity).apply { id = View.generateViewId(); text = "Short"; setTextColor(Color.WHITE); textSize = 14f }
+            val videoOption = RadioButton(this@MainActivity).apply { id = View.generateViewId(); text = "Long video"; setTextColor(Color.WHITE); textSize = 14f }
+            addView(shortOption); addView(videoOption); check(videoOption.id)
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(4))
@@ -825,6 +836,9 @@ class MainActivity : Activity() {
                 setPadding(0, dp(17), 0, 0)
             })
             addView(descriptionInput, LinearLayout.LayoutParams(-1, dp(112)).apply { topMargin = dp(8) })
+            addView(text("VIDEO FORMAT", 10f, 0xFF9CBFFF.toInt(), true).apply { letterSpacing = 0.12f; setPadding(0, dp(15), 0, 0) })
+            addView(typeGroup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            addView(text("Nexora creates a thumbnail from your video automatically.", 11f, 0xFF91A3BC.toInt()).apply { setPadding(0, dp(8), 0, 0) })
             addView(text("MP4, WebM or MOV  ·  Maximum 50 MB", 11f, 0xFF91A3BC.toInt()).apply {
                 setPadding(0, dp(14), 0, 0)
             })
@@ -843,7 +857,8 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 dialog.dismiss()
-                uploadSelectedVideo(uri, title, descriptionInput.text.toString().trim())
+                val videoType = if (typeGroup.checkedRadioButtonId == typeGroup.getChildAt(0).id) "short" else "video"
+                uploadSelectedVideo(uri, title, descriptionInput.text.toString().trim(), videoType)
             }
         }
         dialog.show()
@@ -856,7 +871,30 @@ class MainActivity : Activity() {
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9EADC2.toInt())
     }
 
-    private fun uploadSelectedVideo(uri: Uri, title: String, description: String) {
+    private fun createVideoThumbnail(uri: Uri): ByteArray? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(this, uri)
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val frameTimeUs = duration.coerceAtLeast(1L) * 1000L / 3L
+            val bitmap = retriever.getFrameAtTime(frameTimeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return null
+            val width = 640
+            val height = (width.toFloat() * bitmap.height / bitmap.width).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+            val bytes = ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                out.toByteArray()
+            }
+            if (scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+            bytes
+        } catch (_: Exception) { null }
+        finally { try { retriever.release() } catch (_: Exception) { } }
+    }
+
+    private fun uploadSelectedVideo(uri: Uri, title: String, description: String, videoType: String) {
         val token = authPrefs.getString("access_token", null)
         val userId = authPrefs.getString("user_id", null)
         if (token.isNullOrBlank() || userId.isNullOrBlank()) {
@@ -866,7 +904,8 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Uploading video… keep Nexora Video open.", Toast.LENGTH_LONG).show()
         Thread {
             try {
-                SupabaseClient.uploadVideo(contentResolver, uri, userId, token, title, description)
+                val thumbnailBytes = createVideoThumbnail(uri)
+                SupabaseClient.uploadVideo(contentResolver, uri, userId, token, title, description, videoType, thumbnailBytes)
                 runOnUiThread {
                     Toast.makeText(this, "Video published! Refreshing feed…", Toast.LENGTH_LONG).show()
                     loadRemoteVideos()
