@@ -29,7 +29,9 @@ data class VideoPost(
     val creator: String,
     val description: String,
     val videoUrl: String,
-    val likes: String
+    val likes: String,
+    val postId: String? = null,
+    val likeCount: Int = 0
 )
 
 class MainActivity : Activity() {
@@ -38,7 +40,7 @@ class MainActivity : Activity() {
     private lateinit var player: ExoPlayer
     private lateinit var pager: ViewPager2
     private lateinit var videoAdapter: VideoAdapter
-    private var liked = mutableSetOf<Int>()
+    private var likedPostIds = mutableSetOf<String>()
     private var currentMode = "For You"
     private val prefs by lazy { getSharedPreferences("nexora_video_settings", MODE_PRIVATE) }
     private val authPrefs by lazy { getSharedPreferences("nexora_video_auth", MODE_PRIVATE) }
@@ -222,18 +224,27 @@ class MainActivity : Activity() {
             try {
                 val token = authPrefs.getString("access_token", null)
                 val rows = SupabaseClient.fetchPublicVideos(token)
+                val userId = authPrefs.getString("user_id", null)
+                val likedIds = if (!token.isNullOrBlank() && !userId.isNullOrBlank())
+                    SupabaseClient.fetchLikedPostIds(userId, token) else emptySet()
                 val remote = mutableListOf<VideoPost>()
                 for (i in 0 until rows.length()) {
                     val row = rows.getJSONObject(i)
                     val url = row.optString("video_url")
                     if (url.startsWith("https://")) {
                         remote.add(
+                            val countArray = row.optJSONArray("nexora_video_likes")
+                            val count = if (countArray != null && countArray.length() > 0)
+                                countArray.getJSONObject(0).optInt("count", 0) else 0
+                            val postId = row.optString("id")
                             VideoPost(
                                 row.optString("title", "Nexora video"),
                                 "@Creator",
                                 row.optString("description", ""),
                                 url,
-                                "0"
+                                count.toString(),
+                                postId,
+                                count
                             )
                         )
                     }
@@ -241,7 +252,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (remote.isNotEmpty()) {
                         videos = remote
-                        liked.clear()
+                        likedPostIds = likedIds.toMutableSet()
                         videoAdapter.notifyDataSetChanged()
                         pager.setCurrentItem(0, false)
                         playVideo(0)
@@ -251,6 +262,130 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     Toast.makeText(this, "Online feed: ${e.message ?: "not available"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+
+    private fun togglePostLike(position: Int) {
+        if (position !in videos.indices) return
+        val post = videos[position]
+        val postId = post.postId
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        if (postId.isNullOrBlank()) {
+            Toast.makeText(this, "Likes are available on uploaded Nexora videos.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (token.isNullOrBlank() || userId.isNullOrBlank()) {
+            AlertDialog.Builder(this).setTitle("Sign in to like")
+                .setMessage("Sign in to save your likes to your Nexora account.")
+                .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
+                .setNegativeButton("Cancel", null).show()
+            return
+        }
+        val wasLiked = likedPostIds.contains(postId)
+        val updatedLiked = !wasLiked
+        if (updatedLiked) likedPostIds.add(postId) else likedPostIds.remove(postId)
+        val updatedCount = (post.likeCount + if (updatedLiked) 1 else -1).coerceAtLeast(0)
+        videos = videos.toMutableList().also { it[position] = post.copy(likeCount = updatedCount) }
+        videoAdapter.notifyItemChanged(position)
+        Thread {
+            try {
+                SupabaseClient.toggleLike(postId, userId, token, wasLiked)
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (updatedLiked) likedPostIds.remove(postId) else likedPostIds.add(postId)
+                    if (position in videos.indices && videos[position].postId == postId) {
+                        videos = videos.toMutableList().also { it[position] = post }
+                        videoAdapter.notifyItemChanged(position)
+                    }
+                    Toast.makeText(this, "Couldn't save like: ${e.message ?: "connection error"}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun openComments(position: Int) {
+        if (position !in videos.indices) return
+        val post = videos[position]
+        val postId = post.postId
+        val token = authPrefs.getString("access_token", null)
+        val userId = authPrefs.getString("user_id", null)
+        if (postId.isNullOrBlank()) {
+            AlertDialog.Builder(this).setTitle("Comments")
+                .setMessage("Comments are available on creator uploads.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        if (token.isNullOrBlank() || userId.isNullOrBlank()) {
+            AlertDialog.Builder(this).setTitle("Sign in to comment")
+                .setMessage("Sign in to read and post comments on Nexora videos.")
+                .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
+                .setNegativeButton("Cancel", null).show()
+            return
+        }
+        Toast.makeText(this, "Loading comments…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val rows = SupabaseClient.fetchComments(postId, token)
+                runOnUiThread {
+                    val commentsText = if (rows.length() == 0) "No comments yet. Be the first to comment!" else
+                        (0 until rows.length()).joinToString("\n\n") { i ->
+                            val row = rows.getJSONObject(i)
+                            "@${row.optString("user_id").take(8)}\n${row.optString("body")}"
+                        }
+                    val commentInput = EditText(this).apply {
+                        hint = "Write a comment…"
+                        minLines = 2
+                        maxLines = 4
+                    }
+                    val content = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(24, 4, 24, 0)
+                        addView(text(commentsText, 13f, Color.WHITE))
+                        addView(commentInput, LinearLayout.LayoutParams(-1, -2))
+                    }
+                    val dialog = AlertDialog.Builder(this)
+                        .setTitle("Comments • ${rows.length()}")
+                        .setView(content)
+                        .setPositiveButton("Post", null)
+                        .setNegativeButton("Close", null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val body = commentInput.text.toString().trim()
+                            if (body.isBlank()) {
+                                commentInput.error = "Write something first"
+                                return@setOnClickListener
+                            }
+                            if (body.length > 2000) {
+                                commentInput.error = "Maximum 2,000 characters"
+                                return@setOnClickListener
+                            }
+                            dialog.dismiss()
+                            Thread {
+                                try {
+                                    SupabaseClient.addComment(postId, userId, token, body)
+                                    runOnUiThread { Toast.makeText(this, "Comment posted.", Toast.LENGTH_SHORT).show() }
+                                } catch (e: Exception) {
+                                    runOnUiThread {
+                                        AlertDialog.Builder(this).setTitle("Comment failed")
+                                            .setMessage(e.message ?: "Could not post comment.")
+                                            .setPositiveButton("OK", null).show()
+                                    }
+                                }
+                            }.start()
+                        }
+                    }
+                    dialog.show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    AlertDialog.Builder(this).setTitle("Comments unavailable")
+                        .setMessage(e.message ?: "Could not load comments.")
+                        .setPositiveButton("OK", null).show()
                 }
             }
         }.start()
@@ -298,20 +433,15 @@ class MainActivity : Activity() {
                 setPadding(4, 8, 4, 8)
                 setBackgroundColor(0x44000000)
             }
-            val like = actionText(if (liked.contains(position)) "♥\n${post.likes}" else "♡\n${post.likes}",
-                if (liked.contains(position)) 0xFFFF5D8F.toInt() else Color.WHITE)
-            like.setOnClickListener {
-                if (liked.contains(position)) liked.remove(position) else liked.add(position)
-                notifyItemChanged(position)
-            }
+            val postKey = post.postId
+            val isLiked = postKey != null && likedPostIds.contains(postKey)
+            val likeLabel = if (postKey == null) post.likes else post.likeCount.toString()
+            val like = actionText(if (isLiked) "♥\n$likeLabel" else "♡\n$likeLabel",
+                if (isLiked) 0xFFFF5D8F.toInt() else Color.WHITE)
+            like.setOnClickListener { togglePostLike(position) }
             actions.addView(like)
             val comment = actionText("●\nComment", Color.WHITE)
-            comment.setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Comments")
-                    .setMessage("Comments will be enabled when Nexora accounts and the backend are connected.")
-                    .setPositiveButton("OK", null).show()
-            }
+            comment.setOnClickListener { openComments(position) }
             actions.addView(comment)
             val share = actionText("↗\nShare", Color.WHITE)
             share.setOnClickListener {
