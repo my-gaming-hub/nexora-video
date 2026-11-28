@@ -196,6 +196,84 @@ object SupabaseClient {
         } finally { connection.disconnect() }
     }
 
+    data class CreatorProfile(
+        val id: String,
+        val username: String,
+        val displayName: String,
+        val bio: String
+    )
+
+    fun fetchCreatorProfiles(accessToken: String?): org.json.JSONArray {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_profiles?select=id,username,display_name,bio&order=display_name.asc",
+            "GET", token
+        ))
+    }
+
+    fun fetchFollowingCreatorIds(userId: String, accessToken: String): Set<String> {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_subscriptions?select=creator_id&subscriber_id=eq.$userId",
+            "GET", accessToken
+        ))
+        return (0 until rows.length()).map { rows.getJSONObject(it).optString("creator_id") }.toSet()
+    }
+
+    fun toggleFollow(creatorId: String, userId: String, accessToken: String, currentlyFollowing: Boolean) {
+        if (currentlyFollowing) {
+            restRequest(
+                "/rest/v1/nexora_video_subscriptions?creator_id=eq.$creatorId&subscriber_id=eq.$userId",
+                "DELETE", accessToken, prefer = "return=minimal"
+            )
+        } else {
+            restRequest(
+                "/rest/v1/nexora_video_subscriptions",
+                "POST", accessToken,
+                JSONObject().put("creator_id", creatorId).put("subscriber_id", userId),
+                "return=minimal"
+            )
+        }
+    }
+
+    fun updateCreatorProfile(userId: String, accessToken: String, username: String, displayName: String, bio: String) {
+        val body = JSONObject().put("username", username).put("display_name", displayName).put("bio", bio)
+        restRequest(
+            "/rest/v1/nexora_video_profiles?id=eq.$userId",
+            "PATCH", accessToken, body, "return=minimal"
+        )
+    }
+
+    fun fetchCreatorVideos(creatorId: String, accessToken: String?): org.json.JSONArray {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&user_id=eq.$creatorId&status=eq.published&visibility=eq.public&order=created_at.desc",
+            "GET", token
+        ))
+    }
+
+    fun fetchVideosFromCreators(creatorIds: Set<String>, accessToken: String): org.json.JSONArray {
+        if (creatorIds.isEmpty()) return org.json.JSONArray()
+        val ids = creatorIds.joinToString(",")
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_posts?select=id,title,description,video_url,user_id,created_at,nexora_video_likes(count)&user_id=in.($ids)&status=eq.published&visibility=eq.public&order=created_at.desc",
+            "GET", accessToken
+        ))
+    }
+
+    fun fetchFollowerCounts(accessToken: String?): Map<String, Int> {
+        val token = accessToken ?: PUBLISHABLE_KEY
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_subscriptions?select=creator_id",
+            "GET", token
+        ))
+        val counts = mutableMapOf<String, Int>()
+        for (i in 0 until rows.length()) {
+            val id = rows.getJSONObject(i).optString("creator_id")
+            counts[id] = (counts[id] ?: 0) + 1
+        }
+        return counts
+    }
+
     fun fetchLikedPostIds(userId: String, accessToken: String): Set<String> {
         val rows = org.json.JSONArray(restRequest(
             "/rest/v1/nexora_video_likes?select=post_id&user_id=eq.$userId",
