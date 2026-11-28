@@ -2200,6 +2200,42 @@ class MainActivity : Activity() {
             applyPlaybackPreferences()
         }
 
+        section("Anime discovery", "Prepare Nexora's official anime catalogue. Your API key stays on this device.")
+        val animeKeyButton = channelButton(if (prefs.getString("youtube_api_key", null).isNullOrBlank()) "Connect YouTube catalogue  ›" else "YouTube catalogue key saved  ·  Edit")
+        animeKeyButton.setOnClickListener {
+            val keyInput = EditText(this).apply {
+                hint = "Paste YouTube Data API key"
+                setSingleLine(true)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setText(prefs.getString("youtube_api_key", ""))
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xFF71829B.toInt())
+            }
+            AlertDialog.Builder(this)
+                .setTitle("YouTube Data API")
+                .setMessage("Use a key from your own Google Cloud project with YouTube Data API v3 enabled. Restrict the key to the YouTube Data API in Google Cloud.")
+                .setView(keyInput)
+                .setPositiveButton("Save on this device") { _, _ ->
+                    val key = keyInput.text.toString().trim()
+                    if (key.isBlank()) {
+                        prefs.edit().remove("youtube_api_key").apply()
+                        Toast.makeText(this, "YouTube key removed.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        prefs.edit().putString("youtube_api_key", key).apply()
+                        Toast.makeText(this, "YouTube key saved on this device.", Toast.LENGTH_SHORT).show()
+                    }
+                    showSettings()
+                }
+                .setNeutralButton("Clear key") { _, _ ->
+                    prefs.edit().remove("youtube_api_key").apply()
+                    Toast.makeText(this, "YouTube key removed.", Toast.LENGTH_SHORT).show()
+                    showSettings()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        content.addView(animeKeyButton, LinearLayout.LayoutParams(-1, dp(48)))
+
         section("Account")
         val account = channelButton("Manage account  ›").apply {
             setOnClickListener { showAccountDialog() }
