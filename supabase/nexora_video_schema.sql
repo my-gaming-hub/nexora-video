@@ -12,8 +12,13 @@ create table if not exists public.nexora_video_profiles (
   bio text not null default '',
   avatar_url text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  is_verified boolean not null default false
 );
+
+-- Keep existing installations compatible with the official creator badge field.
+alter table public.nexora_video_profiles
+  add column if not exists is_verified boolean not null default false;
 
 create table if not exists public.nexora_video_posts (
   id uuid primary key default gen_random_uuid(),
