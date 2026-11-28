@@ -275,9 +275,13 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
 
+        // Shorts have their own dedicated vertical feed. Keep the Home
+        // browsing list focused on regular videos instead of presenting Shorts
+        // as ordinary landscape video cards.
+        val regularVideos = videos.filterNot { it.videoType.equals("short", true) }
         val displayed = when (homeSort) {
-            "Popular" -> videos.sortedByDescending { it.likeCount }
-            else -> videos
+            "Popular" -> regularVideos.sortedByDescending { it.likeCount }
+            else -> regularVideos
         }
         if (displayed.isEmpty()) {
             val empty = LinearLayout(this).apply {
@@ -285,13 +289,20 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 background = rounded(panel, 24, 0xFF253650.toInt())
                 setPadding(dp(24), dp(42), dp(24), dp(42))
-                addView(text("Your feed starts here", 20f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-                addView(text("When creators publish videos, they'll appear here. No demo clips.", 13f, muted).apply {
+                val hasShorts = videos.any { it.videoType.equals("short", true) }
+                addView(text(if (hasShorts) "Your Shorts are ready" else "Your feed starts here", 20f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER
+                })
+                addView(text(
+                    if (hasShorts) "Short-form uploads live in the Shorts tab. Regular videos will appear here."
+                    else "When creators publish videos, they'll appear here. No demo clips.",
+                    13f, muted
+                ).apply {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(9), 0, dp(18))
                 })
-                addView(channelButton("Discover creators").apply {
-                    setOnClickListener { discoverCreators() }
+                addView(channelButton(if (hasShorts) "Watch Shorts" else "Discover creators").apply {
+                    setOnClickListener { if (hasShorts) showShortsScreen() else discoverCreators() }
                 }, LinearLayout.LayoutParams(-1, dp(46)))
             }
             list.addView(empty)
@@ -446,7 +457,10 @@ class MainActivity : Activity() {
             addView(text("JB CREATION", 9f, 0xFF8CA6CA.toInt(), true).apply { letterSpacing = 0.14f })
         }
         toolbar.addView(playerBrand, LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(text("NOW PLAYING", 9f, 0xFF8DBBFF.toInt(), true))
+        toolbar.addView(text(
+            if (preShortsVideos != null) "SHORTS" else "NOW PLAYING",
+            9f, 0xFF8DBBFF.toInt(), true
+        ))
         root.addView(toolbar)
         pager = ViewPager2(this).apply { orientation = ViewPager2.ORIENTATION_VERTICAL; offscreenPageLimit = 1 }
         videoAdapter = VideoAdapter()
