@@ -708,14 +708,17 @@ class MainActivity : Activity() {
                 val following = !token.isNullOrBlank() && !userId.isNullOrBlank() &&
                     SupabaseClient.fetchFollowingCreatorIds(userId, token).contains(creatorId)
                 val posts = SupabaseClient.fetchCreatorVideos(creatorId, token)
-                runOnUiThread { showCreatorChannel(creator, posts, counts[creatorId] ?: 0, following, creatorId == userId) }
+                val communityPosts = SupabaseClient.fetchCommunityPosts(creatorId, token)
+                val isOwner = creatorId == userId
+                val viewCount = if (isOwner && !token.isNullOrBlank()) SupabaseClient.fetchCreatorViewCount(creatorId, token) else 0
+                runOnUiThread { showCreatorChannel(creator, posts, communityPosts, counts[creatorId] ?: 0, viewCount, following, isOwner) }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "Creator profile: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
             }
         }.start()
     }
 
-    private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, followerCount: Int, initiallyFollowing: Boolean, isOwner: Boolean) {
+    private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, communityPosts: org.json.JSONArray, followerCount: Int, viewCount: Int, initiallyFollowing: Boolean, isOwner: Boolean) {
         val creatorId = profile.optString("id")
         val videoCount = posts.length()
         var following = initiallyFollowing
@@ -753,7 +756,7 @@ class MainActivity : Activity() {
             val analytics = channelButton("▥  Analytics")
             analytics.setOnClickListener {
                 AlertDialog.Builder(this).setTitle("Channel analytics")
-                    .setMessage("Videos published: $videoCount\nFollowers: $followerCount")
+                    .setMessage("Videos published: $videoCount\nFollowers: $followerCount\nRecorded video plays: $viewCount")
                     .setPositiveButton("Close", null).show()
             }
             val edit = channelButton("✎  Edit channel")
@@ -790,10 +793,7 @@ class MainActivity : Activity() {
         }
         content.addView(actions)
         val community = channelButton("♧  Community")
-        community.setOnClickListener {
-            AlertDialog.Builder(this).setTitle("Community").setMessage("Community posts and discussions are coming soon.")
-                .setPositiveButton("OK", null).show()
-        }
+        community.setOnClickListener { showCommunityPosts(creatorId, communityPosts, isOwner) }
         content.addView(community, LinearLayout.LayoutParams(-1, 46).apply { topMargin = 8 })
 
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -825,7 +825,10 @@ class MainActivity : Activity() {
             }
             if (sortMode == "Oldest") sorted.reverse()
             if (selectedTab == "Posts") {
-                gridArea.addView(text("No community posts yet.", 14f, 0xFFBBBBBB.toInt()))
+                val openPosts = channelButton("Open community posts")
+                openPosts.setOnClickListener { showCommunityPosts(creatorId, communityPosts, isOwner) }
+                gridArea.addView(openPosts, LinearLayout.LayoutParams(-1, 44))
+                gridArea.addView(text("${communityPosts.length()} community posts", 13f, 0xFFBBBBBB.toInt()))
                 return
             }
             if (sorted.isEmpty()) {
@@ -860,6 +863,77 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         renderGrid()
+    }
+
+
+    private fun showCommunityPosts(creatorId: String, cachedPosts: org.json.JSONArray, isOwner: Boolean) {
+        val token = authPrefs.getString("access_token", null)
+        fun display(posts: org.json.JSONArray) {
+            val entries = Array(posts.length()) { i ->
+                val p = posts.getJSONObject(i)
+                p.optString("body") + "\n" + p.optString("created_at").replace("T", " ").take(16)
+            }
+            val builder = AlertDialog.Builder(this).setTitle("Community")
+                .setItems(entries) { _, which ->
+                    AlertDialog.Builder(this).setTitle("Community post")
+                        .setMessage(entries[which]).setPositiveButton("Close", null).show()
+                }.setNegativeButton("Close", null)
+            if (isOwner) builder.setNeutralButton("Write a post") { _, _ -> composeCommunityPost(creatorId) }
+            if (posts.length() == 0) builder.setMessage("No community posts yet.")
+            builder.show()
+        }
+        if (token.isNullOrBlank()) {
+            display(cachedPosts)
+            return
+        }
+        Thread {
+            try {
+                val fresh = SupabaseClient.fetchCommunityPosts(creatorId, token)
+                runOnUiThread { display(fresh) }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Community could not load: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                    display(cachedPosts)
+                }
+            }
+        }.start()
+    }
+
+    private fun composeCommunityPost(creatorId: String) {
+        val token = authPrefs.getString("access_token", null)
+        if (token.isNullOrBlank()) {
+            showAccountDialog()
+            return
+        }
+        val editor = EditText(this).apply {
+            hint = "Share an update with your community"
+            minLines = 4
+            maxLines = 8
+            setPadding(24, 16, 24, 16)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Create community post")
+            .setView(editor).setPositiveButton("Publish", null).setNegativeButton("Cancel", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val body = editor.text.toString().trim()
+                if (body.isBlank()) { editor.error = "Write something first"; return@setOnClickListener }
+                val userId = authPrefs.getString("user_id", null)
+                if (userId != creatorId) { Toast.makeText(this, "Only the channel owner can publish here.", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                Thread {
+                    try {
+                        SupabaseClient.addCommunityPost(creatorId, token, body)
+                        runOnUiThread {
+                            dialog.dismiss()
+                            Toast.makeText(this, "Community post published.", Toast.LENGTH_SHORT).show()
+                            openCreatorProfile(creatorId)
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread { Toast.makeText(this, "Post failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
     }
 
     private fun channelButton(label: String): TextView = TextView(this).apply {
