@@ -1565,7 +1565,13 @@ class MainActivity : Activity() {
                 sortRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 8 })
             }
             gridArea.addView(sortRow)
-            val sorted = (0 until posts.length()).map { posts.getJSONObject(it) }.toMutableList()
+            val allCreatorPosts = (0 until posts.length()).map { posts.getJSONObject(it) }
+            val tabPosts = when (selectedTab) {
+                "Videos" -> allCreatorPosts.filter { !it.optString("video_type", "video").equals("short", true) }
+                "Shorts" -> allCreatorPosts.filter { it.optString("video_type", "video").equals("short", true) }
+                else -> allCreatorPosts
+            }
+            val sorted = tabPosts.toMutableList()
             if (sortMode == "Popular") sorted.sortByDescending {
                 val a = it.optJSONArray("nexora_video_likes")
                 if (a != null && a.length() > 0) a.getJSONObject(0).optInt("count", 0) else 0
@@ -1579,7 +1585,13 @@ class MainActivity : Activity() {
                 return
             }
             if (sorted.isEmpty()) {
-                gridArea.addView(text("No videos uploaded yet.", 14f, 0xFFBBBBBB.toInt()))
+                val emptyMessage = when (selectedTab) {
+                    "Shorts" -> "No Shorts uploaded yet."
+                    "Videos" -> "No regular videos uploaded yet."
+                    "Posts" -> "No community posts yet."
+                    else -> "No videos uploaded yet."
+                }
+                gridArea.addView(text(emptyMessage, 14f, 0xFFBBBBBB.toInt()))
                 return
             }
             var index = 0
@@ -1591,7 +1603,36 @@ class MainActivity : Activity() {
                     val tile = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(dp(5), dp(7), dp(5), dp(12))
-                        setOnClickListener { loadCreatorFeed(creatorId) }
+                        setOnClickListener {
+                            val playable = sorted.mapNotNull { item ->
+                                val url = item.optString("video_url")
+                                if (!url.startsWith("https://")) null else {
+                                    val likeRows = item.optJSONArray("nexora_video_likes")
+                                    val likeCount = if (likeRows != null && likeRows.length() > 0)
+                                        likeRows.getJSONObject(0).optInt("count", 0) else 0
+                                    VideoPost(
+                                        title = item.optString("title", "Nexora video"),
+                                        creator = "@$username",
+                                        description = item.optString("description", ""),
+                                        videoUrl = url,
+                                        likes = likeCount.toString(),
+                                        postId = item.optString("id"),
+                                        likeCount = likeCount,
+                                        creatorId = creatorId,
+                                        thumbnailUrl = item.optString("thumbnail_url").takeIf { it.startsWith("https://") },
+                                        videoType = item.optString("video_type", "video"),
+                                        createdAt = item.optString("created_at", "")
+                                    )
+                                }
+                            }
+                            val startIndex = playable.indexOfFirst { it.postId == post.optString("id") }
+                            if (startIndex >= 0) {
+                                videos = playable
+                                showWatchScreen(startIndex)
+                            } else {
+                                Toast.makeText(this@MainActivity, "This video isn't available to play.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                     val thumb = FrameLayout(this).apply {
                         background = profilePanel(0xFF17263C.toInt(), 15, 0xFF263D5A.toInt())
