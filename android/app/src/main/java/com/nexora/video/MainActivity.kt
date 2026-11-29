@@ -338,11 +338,13 @@ class MainActivity : Activity() {
             displayed.forEach { post ->
                 val originalIndex = videos.indexOfFirst { it.postId == post.postId && !it.postId.isNullOrBlank() }
                     .let { if (it >= 0) it else videos.indexOf(post) }
+                // YouTube-style feed item: full-width 16:9 thumbnail, then a
+                // compact metadata row. Avoid nesting every upload inside a bulky card.
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(panel, 16)
-                    clipToOutline = true
+                    setBackgroundColor(page)
                     isClickable = true
+                    isFocusable = true
                     setOnClickListener { if (originalIndex >= 0) showWatchScreen(originalIndex) }
                 }
                 val thumbnail = FrameLayout(this).apply {
@@ -363,7 +365,7 @@ class MainActivity : Activity() {
                     val placeholder = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
-                        setBackgroundColor(0xFF14243A.toInt())
+                        setBackgroundColor(0xFF202020.toInt())
                         addView(text("N", 36f, 0xFF5D91D4.toInt(), true).apply {
                             gravity = Gravity.CENTER
                             letterSpacing = 0.16f
@@ -375,27 +377,12 @@ class MainActivity : Activity() {
                     }
                     thumbnail.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
                 }
-                val play = TextView(this).apply {
-                    text = "▶"
-                    textSize = 17f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                    background = rounded(0xCC0A1424.toInt(), 30, 0x668DBBFF.toInt())
-                }
-                thumbnail.addView(play, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
-                val typeBadge = text(if (post.videoType.equals("short", true)) "SHORT" else "VIDEO", 9f, Color.WHITE, true).apply {
-                    setPadding(dp(9), dp(6), dp(9), dp(6))
-                    background = rounded(0xCC071322.toInt(), 9)
-                }
-                thumbnail.addView(typeBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                    setMargins(0, dp(10), dp(10), 0)
-                })
-                card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(216)))
+                card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(202)))
 
                 val details = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(13), dp(12), dp(13), dp(14))
+                    setPadding(dp(2), dp(11), dp(2), dp(18))
                 }
                 val avatar = TextView(this).apply {
                     text = post.creator.removePrefix("@").take(1).uppercase()
@@ -403,7 +390,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.WHITE)
-                    background = rounded(0xFF29466D.toInt(), 24)
+                    background = rounded(0xFF303030.toInt(), 24)
                 }
                 details.addView(avatar, LinearLayout.LayoutParams(dp(42), dp(42)))
                 val words = LinearLayout(this).apply {
@@ -413,16 +400,15 @@ class MainActivity : Activity() {
                         maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
-                    addView(text(post.creator + "  ·  " + post.likes + " likes", 12f, muted).apply {
+                    addView(text(post.creator + "  ·  " + post.likes + " likes", 12f, 0xFFAAAAAA.toInt()).apply {
                         setPadding(0, dp(5), 0, 0)
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
                 }
                 details.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-                details.addView(text("⋮", 21f, muted).apply { setPadding(dp(8), 0, dp(3), 0) })
                 card.addView(details)
-                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(15) })
+                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -431,7 +417,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(7), dp(7), dp(8))
-            background = rounded(0xFF0E1726.toInt(), 18, 0xFF253650.toInt())
+            background = rounded(0xFF0F0F0F.toInt(), 18, 0xFF303030.toInt())
         }
         listOf("⌂\nHome", "▣\nShorts", "＋\nCreate", "◉\nYou").forEachIndexed { index, label ->
             val item = TextView(this).apply {
