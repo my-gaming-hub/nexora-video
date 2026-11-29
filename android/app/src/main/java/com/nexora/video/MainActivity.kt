@@ -451,6 +451,7 @@ class MainActivity : Activity() {
 
     private fun showWatchScreen(index: Int) {
         if (index !in videos.indices) return
+        if (preShortsVideos == null) { showStandardWatchScreen(index); return }
         watchingVideo = true
         window.statusBarColor = 0xFF0F0F0F.toInt()
         window.navigationBarColor = 0xFF0F0F0F.toInt()
@@ -503,6 +504,44 @@ class MainActivity : Activity() {
         pager.post { pager.setCurrentItem(index, false); attachPlayerToPage(index); playVideo(index) }
     }
 
+    private fun showStandardWatchScreen(index: Int) {
+        if (index !in videos.indices) return
+        watchingVideo = true
+        val post = videos[index]; val page = 0xFF0F0F0F.toInt(); val panel = 0xFF202020.toInt(); val muted = 0xFFAAAAAA.toInt()
+        window.statusBarColor = page; window.navigationBarColor = page
+        fun surface(color: Int, radius: Int, stroke: Int = 0) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(color); if (stroke != 0) setStroke(dp(1), stroke) }
+        fun action(label: String) = TextView(this).apply { text = label; textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = surface(panel, 18, 0xFF383838.toInt()); setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(page) }
+        val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(8), dp(16), dp(8)) }
+        toolbar.addView(TextView(this).apply { text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = surface(panel, 14); setOnClickListener { player.pause(); showFeed() } }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("NEXORA VIDEO", 14f, Color.WHITE, true)); addView(text("WATCH", 9f, 0xFF3EA6FF.toInt(), true)) }
+        toolbar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f)); toolbar.addView(TextView(this).apply { text = "⋮"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setOnClickListener { showSettings() } }, LinearLayout.LayoutParams(dp(36), dp(42))); root.addView(toolbar)
+        val scroll = ScrollView(this).apply { clipToPadding = false }; val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(24)) }
+        val playerFrame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val playerView = PlayerView(this).apply { useController = true; controllerShowTimeoutMs = 3000; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING); player = this@MainActivity.player; setBackgroundColor(Color.BLACK) }
+        playerFrame.addView(playerView, FrameLayout.LayoutParams(-1, -1)); content.addView(playerFrame, LinearLayout.LayoutParams(-1, dp(224)))
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(10)) }
+        details.addView(text(post.title, 19f, Color.WHITE, true).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+        details.addView(text(post.creator + "  ·  " + post.likeCount + " likes", 12f, muted).apply { setPadding(0, dp(5), 0, dp(12)) })
+        val creatorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(12)) }
+        creatorRow.addView(TextView(this).apply { text = post.creator.removePrefix("@").take(1).uppercase(); textSize = 17f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = surface(0xFF303030.toInt(), 28) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(11) })
+        val creatorInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text(post.creator, 14f, Color.WHITE, true)); addView(text("Nexora creator", 11f, muted)) }; creatorRow.addView(creatorInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        creatorRow.addView(TextView(this).apply { text = "View channel"; textSize = 12f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = surface(0xFF286CCB.toInt(), 18); setPadding(dp(14), dp(10), dp(14), dp(10)); setOnClickListener { if (!post.creatorId.isNullOrBlank()) openCreatorProfile(post.creatorId) else Toast.makeText(this@MainActivity, "Creator profile unavailable.", Toast.LENGTH_SHORT).show() } }); details.addView(creatorRow)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val like = action(if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like"); like.setOnClickListener { togglePostLike(index); like.text = if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like" }; actions.addView(like, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
+        val comments = action("▤  Comments"); comments.setOnClickListener { openComments(index) }; actions.addView(comments, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
+        val share = action("↗  Share"); share.setOnClickListener { val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, post.title + "\n" + post.videoUrl) }; startActivity(Intent.createChooser(send, "Share video")) }; actions.addView(share, LinearLayout.LayoutParams(0, dp(42), 1f)); details.addView(actions); content.addView(details)
+        val description = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = surface(panel, 16); setPadding(dp(14), dp(12), dp(14), dp(12)); addView(text("Description", 14f, Color.WHITE, true)); addView(text(if (post.description.isBlank()) "No description provided." else post.description, 13f, 0xFFD0D0D0.toInt())) }
+        content.addView(description, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(4), dp(16), dp(18)) }); content.addView(text("Up next", 18f, Color.WHITE, true).apply { setPadding(dp(16), dp(4), dp(16), dp(10)) })
+        videos.indices.filter { it != index && !videos[it].videoType.equals("short", true) }.take(8).forEach { nextIndex ->
+            val next = videos[nextIndex]; val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(7), dp(16), dp(7)); isClickable = true; isFocusable = true; setOnClickListener { showStandardWatchScreen(nextIndex) } }
+            val thumb = FrameLayout(this).apply { setBackgroundColor(0xFF292929.toInt()); addView(TextView(this@MainActivity).apply { text = "N"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(0xFF6BA6F4.toInt()) }, FrameLayout.LayoutParams(-1, -1)) }; row.addView(thumb, LinearLayout.LayoutParams(dp(132), dp(76)).apply { marginEnd = dp(12) })
+            val meta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text(next.title, 14f, Color.WHITE, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }); addView(text(next.creator + "  ·  " + next.likeCount + " likes", 11f, muted)) }; row.addView(meta, LinearLayout.LayoutParams(0, -2, 1f)); content.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        scroll.addView(content); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
+        player.setMediaItem(MediaItem.fromUri(post.videoUrl)); player.prepare(); player.playWhenReady = autoplay
+        if (!post.postId.isNullOrBlank() && recordedViewIds.add(post.postId)) { val token = authPrefs.getString("access_token", null); val userId = authPrefs.getString("user_id", null); Thread { try { SupabaseClient.recordVideoView(post.postId, userId, token) } catch (_: Exception) { recordedViewIds.remove(post.postId) } }.start() }
+    }
     private fun showShortsScreen() {
         val shorts = videos.filter { it.videoType.equals("short", true) }
         if (shorts.isEmpty()) {
@@ -621,7 +660,7 @@ class MainActivity : Activity() {
         if (updatedLiked) likedPostIds.add(postId) else likedPostIds.remove(postId)
         val updatedCount = (post.likeCount + if (updatedLiked) 1 else -1).coerceAtLeast(0)
         videos = videos.toMutableList().also { it[position] = post.copy(likeCount = updatedCount) }
-        videoAdapter.notifyItemChanged(position)
+        if (::videoAdapter.isInitialized) videoAdapter.notifyItemChanged(position)
         Thread {
             try {
                 SupabaseClient.toggleLike(postId, userId, token, wasLiked)
@@ -630,7 +669,7 @@ class MainActivity : Activity() {
                     if (updatedLiked) likedPostIds.remove(postId) else likedPostIds.add(postId)
                     if (position in videos.indices && videos[position].postId == postId) {
                         videos = videos.toMutableList().also { it[position] = post }
-                        videoAdapter.notifyItemChanged(position)
+                        if (::videoAdapter.isInitialized) videoAdapter.notifyItemChanged(position)
                     }
                     Toast.makeText(this, "Couldn't save like: ${e.message ?: "connection error"}", Toast.LENGTH_LONG).show()
                 }
