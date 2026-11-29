@@ -1074,7 +1074,7 @@ class MainActivity : Activity() {
         // The playlist is prepared when the watch screen opens. Moving between
         // pages only seeks to a queued item, avoiding a full source reset each time.
         player.playWhenReady = shouldAutoplay
-        if (player.currentMediaItemIndex != position) player.seekTo(position)
+        if (player.currentMediaItemIndex != position) player.seekTo(position, 0L)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
     }
 
