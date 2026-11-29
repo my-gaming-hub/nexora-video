@@ -44,7 +44,8 @@ data class VideoPost(
     val likeCount: Int = 0,
     val creatorId: String? = null,
     val thumbnailUrl: String? = null,
-    val videoType: String = "video"
+    val videoType: String = "video",
+    val createdAt: String = ""
 )
 
 class MainActivity : Activity() {
@@ -296,6 +297,9 @@ class MainActivity : Activity() {
         val regularVideos = videos.filterNot { it.videoType.equals("short", true) }
         val displayed = when (homeSort) {
             "Popular" -> regularVideos.sortedByDescending { it.likeCount }
+            "Latest" -> regularVideos.sortedByDescending {
+                runCatching { java.time.Instant.parse(it.createdAt).toEpochMilli() }.getOrDefault(0L)
+            }
             else -> regularVideos
         }
         if (displayed.isEmpty()) {
@@ -553,7 +557,8 @@ class MainActivity : Activity() {
                             ).copy(
                                 creator = creatorNames[row.optString("user_id")] ?: "@Creator",
                                 thumbnailUrl = row.optString("thumbnail_url").takeIf { it.startsWith("https://") },
-                                videoType = row.optString("video_type", "video")
+                                videoType = row.optString("video_type", "video"),
+                                createdAt = row.optString("created_at", "")
                             )
                         )
                     }
@@ -2304,6 +2309,16 @@ class MainActivity : Activity() {
                 player.play()
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (watchingVideo) {
+            if (::player.isInitialized) player.pause()
+            showFeed()
+            return
+        }
+        super.onBackPressed()
     }
 
     override fun onDestroy() {
