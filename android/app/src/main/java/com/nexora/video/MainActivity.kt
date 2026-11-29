@@ -1754,8 +1754,16 @@ class MainActivity : Activity() {
                             }
                             val startIndex = playable.indexOfFirst { it.postId == post.optString("id") }
                             if (startIndex >= 0) {
-                                videos = playable
-                                showWatchScreen(startIndex)
+                                if (post.optString("video_type", "video").equals("short", true)) {
+                                    preShortsVideos = playable
+                                    videos = playable.filter { it.videoType.equals("short", true) }
+                                    val shortIndex = videos.indexOfFirst { it.postId == post.optString("id") }
+                                    showWatchScreen(shortIndex.coerceAtLeast(0))
+                                } else {
+                                    preShortsVideos = null
+                                    videos = playable
+                                    showWatchScreen(startIndex)
+                                }
                             } else {
                                 Toast.makeText(this@MainActivity, "This video isn't available to play.", Toast.LENGTH_SHORT).show()
                             }
