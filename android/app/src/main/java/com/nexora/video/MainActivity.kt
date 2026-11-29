@@ -226,7 +226,7 @@ class MainActivity : Activity() {
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("NEXORA", 21f, Color.WHITE, true).apply { letterSpacing = 0.05f })
-            addView(text("VIDEO  ·  JB CREATION", 9f, 0xFF9AA0A6.toInt(), true).apply { letterSpacing = 0.08f })
+            addView(text("VIDEO  ·  JB CREATION  ·  v1.1.0", 9f, 0xFF9AA0A6.toInt(), true).apply { letterSpacing = 0.08f })
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val search = TextView(this).apply {
