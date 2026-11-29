@@ -134,7 +134,7 @@ class MainActivity : Activity() {
     }
 
     private fun showLaunchScreen() {
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF070D18.toInt()) }
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF0F0F0F.toInt()) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -162,12 +162,12 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             letterSpacing = 0.13f
         })
-        content.addView(text("JB CREATION", 11f, 0xFF8DBBFF.toInt(), true).apply {
+        content.addView(text("JB CREATION", 11f, 0xFF3EA6FF.toInt(), true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.24f
             setPadding(0, dp(8), 0, dp(18))
         })
-        content.addView(text("Your world. Your creators.", 13f, 0xFF91A5C1.toInt()).apply {
+        content.addView(text("Your world. Your creators.", 13f, 0xFFAAAAAA.toInt()).apply {
             gravity = Gravity.CENTER
         })
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
             textSize = 25f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(panel, 14, 0xFF253650.toInt())
+            background = rounded(panel, 14, 0xFF383838.toInt())
             setOnClickListener { showSearch() }
         }
         header.addView(search, LinearLayout.LayoutParams(dp(44), dp(42)).apply { marginEnd = dp(9) })
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
             textSize = 19f
             gravity = Gravity.CENTER
             setTextColor(0xFFB9D5FF.toInt())
-            background = rounded(panel, 14, 0xFF253650.toInt())
+            background = rounded(panel, 14, 0xFF383838.toInt())
             setOnClickListener { showSettings() }
         }
         header.addView(settings, LinearLayout.LayoutParams(dp(44), dp(42)))
@@ -271,8 +271,8 @@ class MainActivity : Activity() {
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (selected) 0xFF07101F.toInt() else 0xFFD1DCEE.toInt())
-                background = rounded(if (selected) 0xFF9FC5FF.toInt() else panel, 22, if (selected) 0 else 0xFF253650.toInt())
+                setTextColor(if (selected) 0xFF101010.toInt() else 0xFFE5E5E5.toInt())
+                background = rounded(if (selected) 0xFF3EA6FF.toInt() else panel, 22, if (selected) 0 else 0xFF383838.toInt())
                 setPadding(dp(18), dp(9), dp(18), dp(9))
                 setOnClickListener {
                     homeSort = option
@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             val empty = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = rounded(panel, 24, 0xFF253650.toInt())
+                background = rounded(panel, 24, 0xFF383838.toInt())
                 setPadding(dp(24), dp(42), dp(24), dp(42))
                 val hasShorts = videos.any { it.videoType.equals("short", true) }
                 addView(text(if (hasShorts) "Your Shorts are ready" else "Your feed starts here", 20f, Color.WHITE, true).apply {
@@ -348,7 +348,7 @@ class MainActivity : Activity() {
                     setOnClickListener { if (originalIndex >= 0) showWatchScreen(originalIndex) }
                 }
                 val thumbnail = FrameLayout(this).apply {
-                    setBackgroundColor(0xFF17263C.toInt())
+                    setBackgroundColor(0xFF242424.toInt())
                     clipToOutline = true
                 }
                 val imageUrl = post.thumbnailUrl
@@ -370,7 +370,7 @@ class MainActivity : Activity() {
                             gravity = Gravity.CENTER
                             letterSpacing = 0.16f
                         })
-                        addView(text("NEXORA VIDEO", 10f, 0xFF8CA6CA.toInt(), true).apply {
+                        addView(text("NEXORA VIDEO", 10f, 0xFFAAAAAA.toInt(), true).apply {
                             gravity = Gravity.CENTER
                             letterSpacing = 0.18f
                         })
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setTypeface(null, if (index == 0) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (index == 0) 0xFF8DBBFF.toInt() else 0xFFB9C6D8.toInt())
+                setTextColor(if (index == 0) 0xFF3EA6FF.toInt() else 0xFFCCCCCC.toInt())
                 setPadding(dp(4), dp(5), dp(4), dp(5))
                 setOnClickListener {
                     when (index) {
@@ -452,11 +452,16 @@ class MainActivity : Activity() {
     private fun showWatchScreen(index: Int) {
         if (index !in videos.indices) return
         watchingVideo = true
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF070D18.toInt()) }
+        window.statusBarColor = 0xFF0F0F0F.toInt()
+        window.navigationBarColor = 0xFF0F0F0F.toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0F0F0F.toInt())
+        }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            setBackgroundColor(0xFF0D1727.toInt())
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            setBackgroundColor(0xFF0F0F0F.toInt())
         }
         val back = TextView(this).apply {
             text = "‹"
@@ -465,7 +470,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(0xFF1A2A40.toInt())
+                setColor(0xFF303030.toInt())
             }
             setOnClickListener { player.pause(); showFeed() }
         }
@@ -473,12 +478,12 @@ class MainActivity : Activity() {
         val playerBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("NEXORA VIDEO", 15f, Color.WHITE, true).apply { letterSpacing = 0.08f })
-            addView(text("JB CREATION", 9f, 0xFF8CA6CA.toInt(), true).apply { letterSpacing = 0.14f })
+            addView(text("JB CREATION", 9f, 0xFFAAAAAA.toInt(), true).apply { letterSpacing = 0.14f })
         }
         toolbar.addView(playerBrand, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(text(
             if (preShortsVideos != null) "SHORTS" else "NOW PLAYING",
-            9f, 0xFF8DBBFF.toInt(), true
+            9f, 0xFF3EA6FF.toInt(), true
         ))
         root.addView(toolbar)
         pager = ViewPager2(this).apply { orientation = ViewPager2.ORIENTATION_VERTICAL; offscreenPageLimit = 1 }
@@ -652,7 +657,7 @@ class MainActivity : Activity() {
         }
 
         val dialog = Dialog(this)
-        val page = 0xFF080E19.toInt()
+        val page = 0xFF0F0F0F.toInt()
         val panel = 0xFF111D2E.toInt()
         val muted = 0xFF91A4BF.toInt()
         val accent = 0xFF4B91FF.toInt()
@@ -945,14 +950,13 @@ class MainActivity : Activity() {
 
             val info = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(14), dp(16), dp(18))
+                setPadding(dp(18), dp(16), dp(18), dp(20))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
-                    setColor(0xCC08111F.toInt())
-                    setStroke(dp(1), 0x335E91D4)
+                    cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), 0f, 0f, 0f, 0f)
+                    setColor(0xDD101010.toInt())
                 }
             }
-            info.addView(text("NEXORA CREATOR", 9f, 0xFF8DBBFF.toInt(), true).apply { letterSpacing = 0.16f })
+            info.addView(text("NEXORA CREATOR", 9f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
             val creatorLabel = text(post.creator + "  · View channel", 14f, Color.WHITE, true).apply {
                 setPadding(0, dp(4), 0, dp(5))
                 setOnClickListener { post.creatorId?.let { openCreatorProfile(it) } ?: discoverCreators() }
@@ -970,7 +974,7 @@ class MainActivity : Activity() {
                 setPadding(dp(5), dp(8), dp(5), dp(8))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(24).toFloat()
-                    setColor(0x77071322)
+                    setColor(0x77000000)
                     setStroke(dp(1), 0x446B9AD6)
                 }
             }
@@ -1094,11 +1098,11 @@ class MainActivity : Activity() {
             setSingleLine(true)
             textSize = 15f
             setTextColor(Color.WHITE)
-            setHintTextColor(0xFF71829B.toInt())
+            setHintTextColor(0xFF888888.toInt())
             setPadding(dp(14), 0, dp(14), 0)
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(13).toFloat()
-                setColor(0xFF0A1220.toInt())
+                setColor(0xFF242424.toInt())
                 setStroke(dp(1), 0xFF2A3B55.toInt())
             }
         }
@@ -1108,11 +1112,11 @@ class MainActivity : Activity() {
             maxLines = 5
             textSize = 14f
             setTextColor(Color.WHITE)
-            setHintTextColor(0xFF71829B.toInt())
+            setHintTextColor(0xFF888888.toInt())
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(13).toFloat()
-                setColor(0xFF0A1220.toInt())
+                setColor(0xFF242424.toInt())
                 setStroke(dp(1), 0xFF2A3B55.toInt())
             }
         }
@@ -1160,11 +1164,11 @@ class MainActivity : Activity() {
         dialog.show()
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = dp(22).toFloat()
-            setColor(0xFF111B2B.toInt())
-            setStroke(dp(1), 0xFF263852.toInt())
+            setColor(0xFF1F1F1F.toInt())
+            setStroke(dp(1), 0xFF383838.toInt())
         })
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF8DBBFF.toInt())
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9EADC2.toInt())
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF3EA6FF.toInt())
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFFAAAAAA.toInt())
     }
 
     private fun createVideoThumbnail(uri: Uri): ByteArray? {
@@ -1420,8 +1424,8 @@ class MainActivity : Activity() {
         val username = profile.optString("username", "creator")
         val displayName = profile.optString("display_name").ifBlank { username }
         val bio = profile.optString("bio")
-        val pageColor = 0xFF080E19.toInt()
-        val panelColor = 0xFF111B2B.toInt()
+        val pageColor = 0xFF0F0F0F.toInt()
+        val panelColor = 0xFF1F1F1F.toInt()
         fun profilePanel(fill: Int, radius: Int, stroke: Int = 0) =
             android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(radius).toFloat()
@@ -1432,20 +1436,20 @@ class MainActivity : Activity() {
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            setBackgroundColor(0xFF0D1727.toInt())
+            setBackgroundColor(0xFF181818.toInt())
         }
         toolbar.addView(TextView(this).apply {
             text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = profilePanel(panelColor, 14, 0xFF253650.toInt())
+            background = profilePanel(panelColor, 14, 0xFF383838.toInt())
             setOnClickListener { showFeed(); loadRemoteVideos() }
         }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(13) })
         val profileBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("CREATOR CHANNEL", 14f, Color.WHITE, true).apply { letterSpacing = 0.08f })
-            addView(text("NEXORA VIDEO  ·  JB CREATION", 9f, 0xFF8CA6CA.toInt(), true))
+            addView(text("NEXORA VIDEO  ·  JB CREATION", 9f, 0xFFAAAAAA.toInt(), true))
         }
         toolbar.addView(profileBrand, LinearLayout.LayoutParams(0, -2, 1f))
-        toolbar.addView(text("⋮", 23f, 0xFFB9C6D8.toInt()))
+        toolbar.addView(text("⋮", 23f, 0xFFCCCCCC.toInt()))
         root.addView(toolbar)
 
         val scroll = android.widget.ScrollView(this)
@@ -1455,14 +1459,14 @@ class MainActivity : Activity() {
         }
         val banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = profilePanel(0xFF14243A.toInt(), 24, 0xFF263D5A.toInt())
+            background = profilePanel(0xFF272727.toInt(), 24, 0xFF383838.toInt())
             setPadding(dp(17), dp(18), dp(17), dp(18))
         }
         val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         identity.addView(TextView(this).apply {
             text = displayName.take(1).uppercase(); textSize = 27f; setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = profilePanel(0xFF2B5689.toInt(), 40, 0xFF6BA6F4.toInt())
+            background = profilePanel(0xFF303030.toInt(), 40, 0xFF6BA6F4.toInt())
         }, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
@@ -1484,7 +1488,7 @@ class MainActivity : Activity() {
                 displayNameRow.addView(verified, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
                     marginStart = dp(8)
                 })
-                displayNameRow.addView(text("OFFICIAL", 9f, 0xFF8DBBFF.toInt(), true).apply {
+                displayNameRow.addView(text("OFFICIAL", 9f, 0xFF3EA6FF.toInt(), true).apply {
                     letterSpacing = 0.08f
                     setPadding(dp(6), 0, 0, 0)
                 })
@@ -1540,8 +1544,8 @@ class MainActivity : Activity() {
         }
         content.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val community = channelButton("♧  Community updates")
-        community.background = profilePanel(panelColor, 15, 0xFF263852.toInt())
-        community.setTextColor(0xFFDCE8F8.toInt())
+        community.background = profilePanel(panelColor, 15, 0xFF383838.toInt())
+        community.setTextColor(0xFFE5E5E5.toInt())
         community.setOnClickListener { showCommunityPosts(creatorId, communityPosts, isOwner) }
         content.addView(community, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(16) })
 
@@ -1550,7 +1554,7 @@ class MainActivity : Activity() {
         fun renderGrid() {
             tabs.removeAllViews()
             listOf("Home", "Videos", "Shorts", "Posts").forEach { tab ->
-                val item = text(tab, 13f, if (selectedTab == tab) 0xFF9FC5FF.toInt() else 0xFF9EADC2.toInt(), selectedTab == tab)
+                val item = text(tab, 13f, if (selectedTab == tab) 0xFF3EA6FF.toInt() else 0xFFAAAAAA.toInt(), selectedTab == tab)
                 item.gravity = Gravity.CENTER
                 item.setPadding(dp(5), dp(13), dp(5), dp(12))
                 if (selectedTab == tab) item.setBackgroundColor(0x221F6FD0)
@@ -1562,9 +1566,9 @@ class MainActivity : Activity() {
             listOf("Latest", "Popular", "Oldest").forEach { mode ->
                 val chip = TextView(this).apply {
                     text = mode; textSize = 12f; gravity = Gravity.CENTER
-                    setTextColor(if (sortMode == mode) 0xFF07101F.toInt() else 0xFFD1DCEE.toInt())
-                    background = profilePanel(if (sortMode == mode) 0xFF9FC5FF.toInt() else panelColor, 20,
-                        if (sortMode == mode) 0 else 0xFF263852.toInt())
+                    setTextColor(if (sortMode == mode) 0xFF101010.toInt() else 0xFFE5E5E5.toInt())
+                    background = profilePanel(if (sortMode == mode) 0xFF3EA6FF.toInt() else panelColor, 20,
+                        if (sortMode == mode) 0 else 0xFF383838.toInt())
                     setPadding(dp(14), dp(8), dp(14), dp(8))
                     setOnClickListener { sortMode = mode; renderGrid() }
                 }
@@ -1641,7 +1645,7 @@ class MainActivity : Activity() {
                         }
                     }
                     val thumb = FrameLayout(this).apply {
-                        background = profilePanel(0xFF17263C.toInt(), 15, 0xFF263D5A.toInt())
+                        background = profilePanel(0xFF242424.toInt(), 15, 0xFF383838.toInt())
                         clipToOutline = true
                     }
                     val thumbUrl = post.optString("thumbnail_url")
@@ -1660,11 +1664,11 @@ class MainActivity : Activity() {
                     val typeLabel = if (post.optString("video_type").equals("short", true)) "SHORT" else "VIDEO"
                     thumb.addView(text(typeLabel, 9f, Color.WHITE, true).apply {
                         setPadding(dp(8), dp(5), dp(8), dp(5))
-                        background = profilePanel(0xCC071322.toInt(), 8)
+                        background = profilePanel(0xCC000000.toInt(), 8)
                     }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(7), dp(7), 0) })
                     thumb.addView(text(post.optString("title", "Nexora video"), 11f, Color.WHITE, true).apply {
                         setPadding(dp(9), dp(5), dp(9), dp(8))
-                        setBackgroundColor(0x99071322.toInt())
+                        setBackgroundColor(0x99000000.toInt())
                     }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
                     tile.addView(thumb, LinearLayout.LayoutParams(-1, dp(132)))
                     val likes = post.optJSONArray("nexora_video_likes")
@@ -1768,7 +1772,7 @@ class MainActivity : Activity() {
         followerCount: Int,
         viewCount: Int
     ) {
-        val bg = 0xFF080E19.toInt()
+        val bg = 0xFF0F0F0F.toInt()
         val panel = 0xFF111D2E.toInt()
         fun card(label: String, value: String, note: String): LinearLayout {
             return LinearLayout(this).apply {
@@ -1781,7 +1785,7 @@ class MainActivity : Activity() {
                 }
                 addView(text(label.uppercase(), 10f, 0xFF91A9C9.toInt(), true))
                 addView(text(value, 25f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, dp(3)) })
-                addView(text(note, 11f, 0xFF9EADC2.toInt()))
+                addView(text(note, 11f, 0xFFAAAAAA.toInt()))
             }
         }
         var totalLikes = 0
@@ -1800,7 +1804,7 @@ class MainActivity : Activity() {
         }
         root.addView(text("CREATOR STUDIO  /  ANALYTICS", 10f, 0xFF8FB9F5.toInt(), true).apply { letterSpacing = 0.1f })
         root.addView(text(displayName, 23f, Color.WHITE, true).apply { setPadding(0, dp(7), 0, dp(2)) })
-        root.addView(text("@$username  ·  Channel performance", 12f, 0xFF9EADC2.toInt()).apply { setPadding(0, 0, 0, dp(16)) })
+        root.addView(text("@$username  ·  Channel performance", 12f, 0xFFAAAAAA.toInt()).apply { setPadding(0, 0, 0, dp(16)) })
         val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
         val metrics = listOf(
             card("Followers", followerCount.toString(), "People following your channel"),
@@ -1824,7 +1828,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(20), 0, dp(9))
         })
         if (recent.isEmpty()) {
-            root.addView(text("Your video performance will appear here after you publish.", 13f, 0xFF9EADC2.toInt()))
+            root.addView(text("Your video performance will appear here after you publish.", 13f, 0xFFAAAAAA.toInt()))
         } else {
             recent.take(5).forEachIndexed { index, item ->
                 val row = LinearLayout(this).apply {
@@ -1855,7 +1859,7 @@ class MainActivity : Activity() {
     }
 
     private fun editCreatorProfile(profile: org.json.JSONObject) {
-        val bg = 0xFF080E19.toInt()
+        val bg = 0xFF0F0F0F.toInt()
         val panel = 0xFF0D1726.toInt()
         fun field(hintText: String, value: String, multiline: Boolean = false): EditText {
             return EditText(this).apply {
@@ -1863,7 +1867,7 @@ class MainActivity : Activity() {
                 setText(value)
                 textSize = 14f
                 setTextColor(Color.WHITE)
-                setHintTextColor(0xFF71829B.toInt())
+                setHintTextColor(0xFF888888.toInt())
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 if (multiline) { minLines = 3; maxLines = 5 } else setSingleLine(true)
                 background = android.graphics.drawable.GradientDrawable().apply {
@@ -1923,7 +1927,7 @@ class MainActivity : Activity() {
             setStroke(dp(1), 0xFF263B58.toInt())
         })
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFF91BFFF.toInt())
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9EADC2.toInt())
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFFAAAAAA.toInt())
     }
 
     private fun loadCreatorFeed(creatorId: String) {
@@ -2025,8 +2029,8 @@ class MainActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = dp(22).toFloat()
-                setColor(0xFF111B2B.toInt())
-                setStroke(dp(1), 0xFF263852.toInt())
+                setColor(0xFF1F1F1F.toInt())
+                setStroke(dp(1), 0xFF383838.toInt())
             }
         }
         val heading = text("Welcome back", 20f, Color.WHITE, true)
@@ -2043,7 +2047,7 @@ class MainActivity : Activity() {
         fun makeField(hintText: String, type: Int): EditText {
             return EditText(this).apply {
                 hint = hintText
-                setHintTextColor(0xFF71829B.toInt())
+                setHintTextColor(0xFF888888.toInt())
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 inputType = type
@@ -2052,7 +2056,7 @@ class MainActivity : Activity() {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                     cornerRadius = dp(13).toFloat()
-                    setColor(0xFF0A1220.toInt())
+                    setColor(0xFF242424.toInt())
                     setStroke(dp(1), 0xFF2A3B55.toInt())
                 }
             }
@@ -2072,13 +2076,13 @@ class MainActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = dp(13).toFloat()
-                setColor(0xFF0A1220.toInt())
+                setColor(0xFF242424.toInt())
                 setStroke(dp(1), 0xFF2A3B55.toInt())
             }
         }
         val passwordInput = EditText(this).apply {
             hint = "Enter your password"
-            setHintTextColor(0xFF71829B.toInt())
+            setHintTextColor(0xFF888888.toInt())
             setTextColor(Color.WHITE)
             textSize = 15f
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -2092,7 +2096,7 @@ class MainActivity : Activity() {
             text = "SHOW"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF8DBBFF.toInt())
+            setTextColor(0xFF3EA6FF.toInt())
             gravity = Gravity.CENTER
             setPadding(dp(12), 0, dp(14), 0)
             setOnClickListener {
@@ -2130,7 +2134,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(18), 0, dp(2))
         }
         val switchPrompt = text("New to Nexora? ", 13f, 0xFF9AA9BF.toInt())
-        val switchAction = text("Create account", 13f, 0xFF8DBBFF.toInt(), true)
+        val switchAction = text("Create account", 13f, 0xFF3EA6FF.toInt(), true)
         switchAction.setOnClickListener {
             createAccount = !createAccount
             heading.text = if (createAccount) "Create your account" else "Welcome back"
@@ -2195,15 +2199,15 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val page = 0xFF080E19.toInt()
-        val panel = 0xFF111B2B.toInt()
-        val muted = 0xFF9EADC2.toInt()
+        val page = 0xFF0F0F0F.toInt()
+        val panel = 0xFF1F1F1F.toInt()
+        val muted = 0xFFAAAAAA.toInt()
         val scroll = ScrollView(this).apply { setBackgroundColor(page) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(22))
         }
-        content.addView(text("NEXORA VIDEO", 11f, 0xFF8DBBFF.toInt(), true).apply { letterSpacing = 0.16f })
+        content.addView(text("NEXORA VIDEO", 11f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
         content.addView(text("Settings", 27f, Color.WHITE, true).apply {
             setPadding(0, dp(3), 0, dp(4))
         })
@@ -2212,7 +2216,7 @@ class MainActivity : Activity() {
         })
 
         fun section(title: String, description: String? = null) {
-            content.addView(text(title.uppercase(), 11f, 0xFF8DBBFF.toInt(), true).apply {
+            content.addView(text(title.uppercase(), 11f, 0xFF3EA6FF.toInt(), true).apply {
                 letterSpacing = 0.1f
                 setPadding(0, dp(15), 0, dp(7))
             })
@@ -2227,7 +2231,7 @@ class MainActivity : Activity() {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(15).toFloat()
                     setColor(panel)
-                    setStroke(dp(1), 0xFF253650.toInt())
+                    setStroke(dp(1), 0xFF383838.toInt())
                 }
                 setPadding(dp(14), dp(10), dp(12), dp(10))
             }
@@ -2271,7 +2275,7 @@ class MainActivity : Activity() {
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setText(prefs.getString("youtube_api_key", ""))
                 setTextColor(Color.WHITE)
-                setHintTextColor(0xFF71829B.toInt())
+                setHintTextColor(0xFF888888.toInt())
             }
             AlertDialog.Builder(this)
                 .setTitle("YouTube Data API")
@@ -2310,7 +2314,7 @@ class MainActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(15).toFloat()
                 setColor(panel)
-                setStroke(dp(1), 0xFF253650.toInt())
+                setStroke(dp(1), 0xFF383838.toInt())
             }
             setPadding(dp(14), dp(12), dp(14), dp(12))
             addView(text("Nexora Video", 14f, Color.WHITE, true))
