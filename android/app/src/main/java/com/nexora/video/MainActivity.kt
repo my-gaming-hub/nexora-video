@@ -77,9 +77,9 @@ class MainActivity : Activity() {
         window.statusBarColor = background
         window.navigationBarColor = background
         val quickStartLoadControl = DefaultLoadControl.Builder()
-            // Start rendering quickly on mobile connections; continue buffering in
-            // the background so playback remains stable after the first frame.
-            .setBufferDurationsMs(1500, 15000, 250, 600)
+            // Keep startup thresholds low for mobile data while allowing a useful
+            // forward buffer so the next moments don't immediately stall.
+            .setBufferDurationsMs(1000, 30000, 350, 800)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         player = ExoPlayer.Builder(this)
@@ -128,10 +128,8 @@ class MainActivity : Activity() {
                 }
             }
         })
-        showLaunchScreen()
-        android.os.Handler(mainLooper).postDelayed({
-            if (!isFinishing) showFeed()
-        }, 1800L)
+        // Render the feed immediately; don't hold the user behind a fixed splash delay.
+        showFeed()
         loadRemoteVideos()
     }
 
@@ -192,9 +190,10 @@ class MainActivity : Activity() {
         preSearchLikedPostIds?.let { likedPostIds = it.toMutableSet(); preSearchLikedPostIds = null }
         if (::player.isInitialized) player.pause()
 
-        val page = 0xFF080E19.toInt()
-        val panel = 0xFF111B2B.toInt()
-        val muted = 0xFF9EADC2.toInt()
+        // A cleaner YouTube-inspired dark surface with Nexora blue for active controls.
+        val page = 0xFF0F0F0F.toInt()
+        val panel = 0xFF181818.toInt()
+        val muted = 0xFFAAAAAA.toInt()
 
         fun rounded(fill: Int, radius: Int, stroke: Int = 0): android.graphics.drawable.GradientDrawable =
             android.graphics.drawable.GradientDrawable().apply {
@@ -214,10 +213,20 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(13), dp(16), dp(12))
         }
+        val mark = TextView(this).apply {
+            text = "JB"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(0xFF246BDE.toInt(), 13)
+            contentDescription = "JB Creation"
+        }
+        header.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("NEXORA", 22f, Color.WHITE, true).apply { letterSpacing = 0.12f })
-            addView(text("VIDEO  ·  JB CREATION", 9f, 0xFF8CA6CA.toInt(), true).apply { letterSpacing = 0.13f })
+            addView(text("NEXORA", 21f, Color.WHITE, true).apply { letterSpacing = 0.05f })
+            addView(text("VIDEO  ·  JB CREATION", 9f, 0xFF9AA0A6.toInt(), true).apply { letterSpacing = 0.08f })
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val search = TextView(this).apply {
@@ -244,8 +253,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(5), dp(18), dp(10))
-            addView(text("Discover", 19f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(text("Videos from creators", 11f, muted))
+            addView(text("Explore", 21f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text("VIDEOS FROM CREATORS", 9f, muted, true).apply { letterSpacing = 0.06f })
         }
         root.addView(sectionTitle)
 
@@ -331,7 +340,7 @@ class MainActivity : Activity() {
                     .let { if (it >= 0) it else videos.indexOf(post) }
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(panel, 20, 0xFF1D2B40.toInt())
+                    background = rounded(panel, 16)
                     clipToOutline = true
                     isClickable = true
                     setOnClickListener { if (originalIndex >= 0) showWatchScreen(originalIndex) }
@@ -381,7 +390,7 @@ class MainActivity : Activity() {
                 thumbnail.addView(typeBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
                     setMargins(0, dp(10), dp(10), 0)
                 })
-                card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(198)))
+                card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(216)))
 
                 val details = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -400,9 +409,14 @@ class MainActivity : Activity() {
                 val words = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(12), 0, dp(8), 0)
-                    addView(text(post.title, 15f, Color.WHITE, true))
+                    addView(text(post.title, 15f, Color.WHITE, true).apply {
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
                     addView(text(post.creator + "  ·  " + post.likes + " likes", 12f, muted).apply {
                         setPadding(0, dp(5), 0, 0)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                     })
                 }
                 details.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
@@ -484,6 +498,10 @@ class MainActivity : Activity() {
         pager = ViewPager2(this).apply { orientation = ViewPager2.ORIENTATION_VERTICAL; offscreenPageLimit = 1 }
         videoAdapter = VideoAdapter()
         pager.adapter = videoAdapter
+        // Queue the current item and neighbours once; swiping seeks within the
+        // playlist instead of tearing down and rebuilding each video stream.
+        player.setMediaItems(videos.map { MediaItem.fromUri(it.videoUrl) }, index, 0L)
+        player.prepare()
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 pager.post { attachPlayerToPage(position); playVideo(position) }
@@ -570,6 +588,8 @@ class MainActivity : Activity() {
                     likedPostIds = likedIds.toMutableSet()
                     if (::videoAdapter.isInitialized && watchingVideo && remote.isNotEmpty()) {
                         videoAdapter.notifyDataSetChanged()
+                        player.setMediaItems(remote.map { MediaItem.fromUri(it.videoUrl) }, 0, 0L)
+                        player.prepare()
                         pager.setCurrentItem(0, false)
                         playVideo(0)
                     } else {
@@ -1051,11 +1071,11 @@ class MainActivity : Activity() {
             }.start()
         }
         attachPlayerToPage(position)
-        // Replacing the media item resets the old item itself. Calling stop()
-        // first forces an unnecessary teardown and makes Shorts feel sluggish.
+        // The playlist is prepared when the watch screen opens. Moving between
+        // pages only seeks to a queued item, avoiding a full source reset each time.
         player.playWhenReady = shouldAutoplay
-        player.setMediaItem(MediaItem.fromUri(post.videoUrl), true)
-        player.prepare()
+        if (player.currentMediaItemIndex != position) player.seekTo(position)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
     }
 
     private fun chooseVideo() {
