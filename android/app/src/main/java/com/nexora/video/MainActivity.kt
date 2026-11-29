@@ -2202,10 +2202,44 @@ class MainActivity : Activity() {
         val page = 0xFF0F0F0F.toInt()
         val panel = 0xFF1F1F1F.toInt()
         val muted = 0xFFAAAAAA.toInt()
-        val scroll = ScrollView(this).apply { setBackgroundColor(page) }
+        window.statusBarColor = page
+        window.navigationBarColor = page
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(page)
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(18), dp(12))
+            setBackgroundColor(page)
+        }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(panel)
+            }
+            setOnClickListener { showFeed() }
+        }
+        toolbar.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        val toolbarTitle = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("NEXORA VIDEO", 10f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.12f })
+            addView(text("Settings", 20f, Color.WHITE, true))
+        }
+        toolbar.addView(toolbarTitle)
+        root.addView(toolbar)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(page)
+            clipToPadding = false
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(22))
+            setPadding(dp(18), dp(10), dp(18), dp(28))
         }
         content.addView(text("NEXORA VIDEO", 11f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
         content.addView(text("Settings", 27f, Color.WHITE, true).apply {
@@ -2325,10 +2359,8 @@ class MainActivity : Activity() {
         }
         content.addView(about, LinearLayout.LayoutParams(-1, -2))
         scroll.addView(content)
-        AlertDialog.Builder(this)
-            .setView(scroll)
-            .setNegativeButton("Close", null)
-            .show()
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
     }
 
     private fun applyPlaybackPreferences() {
