@@ -300,6 +300,83 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
 
+        // A horizontal Shorts shelf gives Home a familiar YouTube browsing rhythm
+        // without turning the entire feed into a vertical swipe interface.
+        val homeShorts = videos.filter { it.videoType.equals("short", true) }
+        if (homeShorts.isNotEmpty()) {
+            val shelfHeader = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(4), dp(2), dp(10))
+                addView(text("Shorts", 19f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(text("SEE ALL  ›", 10f, 0xFF3EA6FF.toInt(), true).apply {
+                    setOnClickListener { showShortsScreen() }
+                })
+            }
+            list.addView(shelfHeader)
+            val shelfScroll = android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(0, 0, 0, dp(15))
+            }
+            val shelfItems = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            homeShorts.take(12).forEachIndexed { shortIndex, short ->
+                val tile = FrameLayout(this).apply {
+                    background = rounded(0xFF252525.toInt(), 14, 0xFF383838.toInt())
+                    clipToOutline = true
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        preShortsVideos = videos
+                        videos = homeShorts
+                        showWatchScreen(shortIndex)
+                    }
+                }
+                val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                tile.addView(poster, FrameLayout.LayoutParams(-1, -1))
+                val shade = View(this).apply {
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(0x00000000, 0xCC000000.toInt())
+                    )
+                }
+                tile.addView(shade, FrameLayout.LayoutParams(-1, -1))
+                val label = TextView(this).apply {
+                    text = short.title
+                    textSize = 11f
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(Color.WHITE)
+                    setTypeface(null, Typeface.BOLD)
+                    setPadding(dp(8), dp(5), dp(8), dp(7))
+                    gravity = Gravity.BOTTOM
+                }
+                tile.addView(label, FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM))
+                val playMark = TextView(this).apply {
+                    text = "▶"
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = rounded(0x99000000.toInt(), 20)
+                }
+                tile.addView(playMark, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+                val thumbUrl = short.thumbnailUrl
+                if (!thumbUrl.isNullOrBlank() && thumbUrl.startsWith("https://")) {
+                    Thread {
+                        try {
+                            val bitmap = java.net.URL(thumbUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                            if (bitmap != null) runOnUiThread { poster.setImageBitmap(bitmap) }
+                        } catch (_: Exception) { }
+                    }.start()
+                }
+                shelfItems.addView(tile, LinearLayout.LayoutParams(dp(116), dp(184)).apply {
+                    marginEnd = dp(10)
+                })
+            }
+            shelfScroll.addView(shelfItems)
+            list.addView(shelfScroll)
+        }
+
         // Shorts have their own dedicated vertical feed. Keep the Home
         // browsing list focused on regular videos instead of presenting Shorts
         // as ordinary landscape video cards.
@@ -377,7 +454,8 @@ class MainActivity : Activity() {
                     }
                     thumbnail.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
                 }
-                card.addView(thumbnail, LinearLayout.LayoutParams(-1, dp(202)))
+                val thumbnailHeight = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(28)) * 9f / 16f).toInt().coerceAtLeast(dp(150))
+                card.addView(thumbnail, LinearLayout.LayoutParams(-1, thumbnailHeight))
 
                 val details = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
