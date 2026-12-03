@@ -652,7 +652,7 @@ class MainActivity : Activity() {
         val divider = View(this).apply { setBackgroundColor(0xFF22334A.toInt()) }
         navWrap.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val navItems = listOf("⌂\nHome", "▣\nShorts", "＋\nCreate", "◉\nYou")
+        val navItems = listOf("⌂\nHome", "▣\nShorts", "♡\nFollowing", "＋\nCreate", "◉\nYou")
         navItems.forEachIndexed { index, value ->
             val selected = index == 0
             val cell = TextView(this).apply {
@@ -667,8 +667,9 @@ class MainActivity : Activity() {
                     when (index) {
                         0 -> { homeSort = "All"; showFeed() }
                         1 -> showShortsScreen()
-                        2 -> chooseVideo()
-                        3 -> showProfile()
+                        2 -> showSubscriptions()
+                        3 -> chooseVideo()
+                        4 -> showProfile()
                     }
                 }
             }
@@ -1538,6 +1539,255 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, requestCode)
+    }
+
+    private fun showSubscriptions() {
+        isHomeFeed = false
+        watchingVideo = false
+        if (::player.isInitialized) player.pause()
+
+        val userId = authPrefs.getString("user_id", null)
+        val token = authPrefs.getString("access_token", null)
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val muted = 0xFF9AA9BC.toInt()
+        val accent = 0xFF438DFF.toInt()
+        window.statusBarColor = page
+        window.navigationBarColor = page
+
+        fun surface(fill: Int, radius: Int, stroke: Int = 0) =
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(radius).toFloat()
+                setColor(fill)
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(null, Typeface.BOLD)
+            }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(page)
+        }
+        val toolbar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+        }
+        val back = label("‹", 32f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            background = surface(panel, 14, 0xFF263B59.toInt())
+            setOnClickListener { showFeed() }
+        }
+        toolbar.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(13) })
+        toolbar.addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("Subscriptions", 21f, Color.WHITE, true))
+            addView(label("Creators you follow", 11f, muted).apply { setPadding(0, dp(3), 0, 0) })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(label("↻", 23f, 0xFF8DBBFF.toInt()).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(4), dp(6))
+            setOnClickListener { showSubscriptions() }
+        })
+        root.addView(toolbar)
+
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = surface(0xFF14243A.toInt(), 18, 0xFF29466C.toInt())
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+        }
+        summary.addView(label("YOUR CREATOR LIST", 10f, 0xFF80B5FF.toInt(), true).apply { letterSpacing = 0.12f })
+        val countLabel = label("Loading subscriptions…", 16f, Color.WHITE, true).apply { setPadding(0, dp(7), 0, 0) }
+        summary.addView(countLabel)
+        summary.addView(label("New videos from these channels appear in your Following feed.", 11f, muted).apply { setPadding(0, dp(5), 0, 0) })
+        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(16), dp(3), dp(16), dp(15))
+        })
+
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, dp(16), dp(24))
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+
+        if (userId.isNullOrBlank() || token.isNullOrBlank()) {
+            countLabel.text = "Sign in to manage subscriptions"
+            list.addView(label("Your followed creators will appear here after you sign in.", 14f, muted).apply {
+                setPadding(dp(8), dp(20), dp(8), dp(20))
+            })
+            list.addView(TextView(this).apply {
+                text = "SIGN IN"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = surface(accent, 14)
+                setPadding(dp(20), dp(13), dp(20), dp(13))
+                setOnClickListener { showAccountDialog() }
+            })
+            return
+        }
+
+        list.addView(label("FOLLOWED CHANNELS", 10f, muted, true).apply {
+            letterSpacing = 0.12f
+            setPadding(dp(2), 0, 0, dp(11))
+        })
+        list.addView(label("Fetching your creators…", 13f, muted))
+        Thread {
+            try {
+                val followedIds = SupabaseClient.fetchFollowingCreatorIds(userId, token)
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                val counts = SupabaseClient.fetchFollowerCounts(token)
+                val creators = mutableListOf<org.json.JSONObject>()
+                for (i in 0 until profiles.length()) {
+                    val profile = profiles.getJSONObject(i)
+                    if (followedIds.contains(profile.optString("id"))) creators.add(profile)
+                }
+                runOnUiThread {
+                    countLabel.text = "\${creators.size} \${if (creators.size == 1) "creator" else "creators"} followed"
+                    list.removeAllViews()
+                    list.addView(label("FOLLOWED CHANNELS", 10f, muted, true).apply {
+                        letterSpacing = 0.12f
+                        setPadding(dp(2), 0, 0, dp(11))
+                    })
+                    if (creators.isEmpty()) {
+                        val empty = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            background = surface(panel, 20, 0xFF263B59.toInt())
+                            setPadding(dp(22), dp(28), dp(22), dp(28))
+                        }
+                        empty.addView(label("♡", 38f, 0xFF75AFFF.toInt(), true).apply { gravity = Gravity.CENTER })
+                        empty.addView(label("No subscriptions yet", 17f, Color.WHITE, true).apply {
+                            gravity = Gravity.CENTER
+                            setPadding(0, dp(9), 0, dp(5))
+                        })
+                        empty.addView(label("Discover creators and follow the channels you enjoy. They'll be listed here.", 12f, muted).apply {
+                            gravity = Gravity.CENTER
+                            textAlignment = View.TEXT_ALIGNMENT_CENTER
+                        })
+                        val discover = TextView(this).apply {
+                            text = "DISCOVER CREATORS"
+                            textSize = 11f
+                            gravity = Gravity.CENTER
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(Color.WHITE)
+                            background = surface(accent, 14)
+                            setPadding(dp(18), dp(13), dp(18), dp(13))
+                            setOnClickListener { discoverCreators() }
+                        }
+                        empty.addView(discover, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+                        list.addView(empty)
+                    } else {
+                        creators.forEachIndexed { index, profile ->
+                            val id = profile.optString("id")
+                            val name = profile.optString("display_name").ifBlank { profile.optString("username", "Creator") }
+                            val username = profile.optString("username", "creator")
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                background = surface(panel, 17, 0xFF263B59.toInt())
+                                setPadding(dp(12), dp(12), dp(12), dp(12))
+                            }
+                            val avatarFrame = FrameLayout(this)
+                            val avatarFallback = TextView(this).apply {
+                                text = name.take(1).uppercase()
+                                textSize = 17f
+                                gravity = Gravity.CENTER
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(Color.WHITE)
+                                background = surface(0xFF2865B8.toInt(), 40)
+                            }
+                            avatarFrame.addView(avatarFallback, FrameLayout.LayoutParams(dp(48), dp(48)))
+                            val avatar = ImageView(this).apply {
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                background = surface(0xFF2865B8.toInt(), 40)
+                                clipToOutline = true
+                            }
+                            avatarFrame.addView(avatar, FrameLayout.LayoutParams(dp(48), dp(48)))
+                            loadCreatorAvatar(profile.optString("avatar_url"), avatar, avatarFallback)
+                            card.addView(avatarFrame, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(11) })
+
+                            val details = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(label(name, 14f, Color.WHITE, true).apply { maxLines = 1 })
+                                addView(label("@$username", 11f, 0xFF8FB8F5.toInt()).apply { setPadding(0, dp(3), 0, 0) })
+                                addView(label("\${counts[id] ?: 0} followers", 10f, muted).apply { setPadding(0, dp(4), 0, 0) })
+                                setOnClickListener { openCreatorProfile(id) }
+                            }
+                            card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                            val unfollow = TextView(this).apply {
+                                text = "Following ✓"
+                                textSize = 10f
+                                gravity = Gravity.CENTER
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(0xFFB8D0F0.toInt())
+                                background = surface(0xFF1B3555.toInt(), 12, 0xFF365B88.toInt())
+                                setPadding(dp(10), dp(10), dp(10), dp(10))
+                                setOnClickListener {
+                                    isEnabled = false
+                                    text = "…"
+                                    Thread {
+                                        try {
+                                            SupabaseClient.toggleFollow(id, userId, token, true)
+                                            runOnUiThread {
+                                                Toast.makeText(this@MainActivity, "Unfollowed $name", Toast.LENGTH_SHORT).show()
+                                                showSubscriptions()
+                                            }
+                                        } catch (e: Exception) {
+                                            runOnUiThread {
+                                                isEnabled = true
+                                                text = "Following ✓"
+                                                Toast.makeText(this@MainActivity, "Couldn't unfollow: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }.start()
+                                }
+                            }
+                            card.addView(unfollow, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) })
+                            card.setOnClickListener { openCreatorProfile(id) }
+                            list.addView(card)
+                            if (index < creators.lastIndex) {
+                                list.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) },
+                                    LinearLayout.LayoutParams(1, dp(9)))
+                            }
+                        }
+                    }
+                    val discoverMore = TextView(this).apply {
+                        text = "＋  DISCOVER MORE CREATORS"
+                        textSize = 11f
+                        gravity = Gravity.CENTER
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(0xFF9FC6FF.toInt())
+                        background = surface(0xFF14243A.toInt(), 14, 0xFF29466C.toInt())
+                        setPadding(dp(16), dp(14), dp(16), dp(14))
+                        setOnClickListener { discoverCreators() }
+                    }
+                    list.addView(discoverMore, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    countLabel.text = "Couldn't load subscriptions"
+                    list.removeAllViews()
+                    list.addView(label("Subscriptions couldn't be loaded. Check your connection and try again.", 13f, muted))
+                    list.addView(TextView(this).apply {
+                        text = "TRY AGAIN"
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.WHITE)
+                        background = surface(accent, 13)
+                        setPadding(dp(18), dp(12), dp(18), dp(12))
+                        setOnClickListener { showSubscriptions() }
+                    })
+                }
+            }
+        }.start()
     }
 
     private fun showProfile() {
