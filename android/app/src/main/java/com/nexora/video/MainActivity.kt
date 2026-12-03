@@ -2548,11 +2548,13 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, dp(7), 0, dp(21)) }
         card.addView(subheading)
 
-        fun addFieldLabel(value: String) {
-            card.addView(text(value, 10f, 0xFFB9CBE3.toInt(), true).apply {
+        fun addFieldLabel(value: String): TextView {
+            val label = text(value, 10f, 0xFFB9CBE3.toInt(), true).apply {
                 letterSpacing = 0.10f
                 setPadding(dp(1), dp(5), 0, dp(8))
-            })
+            }
+            card.addView(label)
+            return label
         }
 
         fun makeField(hintText: String, type: Int): EditText =
@@ -2577,7 +2579,7 @@ class MainActivity : Activity() {
         }
         card.addView(emailInput, LinearLayout.LayoutParams(-1, dp(56)))
 
-        addFieldLabel("DISPLAY NAME")
+        val displayNameLabel = addFieldLabel("DISPLAY NAME").apply { visibility = View.GONE }
         val displayNameInput = makeField(
             "How people see you",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
@@ -2589,7 +2591,7 @@ class MainActivity : Activity() {
             topMargin = dp(7)
         })
 
-        addFieldLabel("USERNAME")
+        val usernameLabel = addFieldLabel("USERNAME").apply { visibility = View.GONE }
         val usernameInput = makeField(
             "Choose a unique username",
             android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -2680,7 +2682,9 @@ class MainActivity : Activity() {
                 "Create your Nexora account to publish and follow creators."
             else "Sign in with the Nexora account you already use."
             primary.text = if (createAccount) "Create account" else "Sign in"
+            displayNameLabel.visibility = if (createAccount) View.VISIBLE else View.GONE
             displayNameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
+            usernameLabel.visibility = if (createAccount) View.VISIBLE else View.GONE
             usernameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
             switchPrompt.text = if (createAccount) "Already a member? " else "New to Nexora? "
             switchAction.text = if (createAccount) "Sign in" else "Create account"
