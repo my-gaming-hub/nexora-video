@@ -23,6 +23,8 @@ import android.widget.TextView
 import android.widget.RadioGroup
 import android.widget.RadioButton
 import android.widget.Toast
+import android.webkit.WebView
+import android.webkit.WebChromeClient
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -401,7 +403,7 @@ class MainActivity : Activity() {
             setPadding(dp(16), 0, dp(16), dp(15))
         }
         val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("All", "Following", "Latest", "Popular").forEach { option ->
+        listOf("All", "Following", "Latest", "Popular", "Playlists").forEach { option ->
             val selected = homeSort == option
             val chip = TextView(this).apply {
                 text = option
@@ -417,6 +419,7 @@ class MainActivity : Activity() {
                     when (option) {
                         "Following" -> { currentMode = "Following"; loadRemoteVideos(true) }
                         "All" -> { currentMode = "For You"; loadRemoteVideos(false) }
+                        "Playlists" -> showPlaylistHub()
                         else -> { currentMode = "For You"; showFeed() }
                     }
                 }
@@ -2774,44 +2777,12 @@ class MainActivity : Activity() {
             applyPlaybackPreferences()
         }
 
-        section("Discover", "Connect your own catalogue source.")
-        val apiKeySaved = !prefs.getString("youtube_api_key", null).isNullOrBlank()
-        val animeKeyButton = channelButton(if (apiKeySaved) "✓  YouTube catalogue connected  ·  Edit" else "＋  Connect YouTube catalogue")
-        animeKeyButton.background = surface(panel, 16, 0xFF304A6B.toInt())
-        animeKeyButton.setTextColor(0xFFE8F1FF.toInt())
-        animeKeyButton.setOnClickListener {
-            val keyInput = EditText(this).apply {
-                hint = "Paste YouTube Data API key"
-                setSingleLine(true)
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-                setText(prefs.getString("youtube_api_key", ""))
-                setTextColor(Color.WHITE)
-                setHintTextColor(0xFF888888.toInt())
-            }
-            AlertDialog.Builder(this)
-                .setTitle("YouTube Data API")
-                .setMessage("Use a key from your own Google Cloud project with YouTube Data API v3 enabled. Restrict the key to the YouTube Data API.")
-                .setView(keyInput)
-                .setPositiveButton("Save on this device") { _, _ ->
-                    val key = keyInput.text.toString().trim()
-                    if (key.isBlank()) {
-                        prefs.edit().remove("youtube_api_key").apply()
-                        Toast.makeText(this, "YouTube key removed.", Toast.LENGTH_SHORT).show()
-                    } else {
-                        prefs.edit().putString("youtube_api_key", key).apply()
-                        Toast.makeText(this, "YouTube key saved on this device.", Toast.LENGTH_SHORT).show()
-                    }
-                    showSettings()
-                }
-                .setNeutralButton("Clear key") { _, _ ->
-                    prefs.edit().remove("youtube_api_key").apply()
-                    Toast.makeText(this, "YouTube key removed.", Toast.LENGTH_SHORT).show()
-                    showSettings()
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-        content.addView(animeKeyButton, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
+        section("Discover", "Free YouTube playlists — no API key or billing account.")
+        val playlistButton = channelButton("▶  Manage free video playlists")
+        playlistButton.background = surface(panel, 16, 0xFF304A6B.toInt())
+        playlistButton.setTextColor(0xFFE8F1FF.toInt())
+        playlistButton.setOnClickListener { showPlaylistHub() }
+        content.addView(playlistButton, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
 
         section("Account", "Manage your Nexora identity.")
         val account = channelButton("Manage account  ›").apply {
@@ -2835,6 +2806,147 @@ class MainActivity : Activity() {
         content.addView(about, LinearLayout.LayoutParams(-1, -2))
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
+
+    private fun savedPlaylists(): org.json.JSONArray {
+        return try { org.json.JSONArray(prefs.getString("youtube_playlists", "[]") ?: "[]") }
+        catch (_: Exception) { org.json.JSONArray() }
+    }
+
+    private fun savePlaylist(title: String, rawUrl: String) {
+        val id = Regex("(?:[?&]list=|youtu\\.be/)([A-Za-z0-9_-]+)").find(rawUrl)?.groupValues?.getOrNull(1)
+            ?: rawUrl.trim().takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) }
+        if (id.isNullOrBlank()) {
+            Toast.makeText(this, "Paste a valid public YouTube playlist URL or playlist ID.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val items = savedPlaylists()
+        if ((0 until items.length()).any { items.optJSONObject(it)?.optString("id") == id }) {
+            Toast.makeText(this, "That playlist is already saved.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        items.put(org.json.JSONObject().put("id", id).put("title", title.ifBlank { "YouTube playlist" }))
+        prefs.edit().putString("youtube_playlists", items.toString()).apply()
+        showPlaylistHub()
+    }
+
+    private fun showPlaylistHub() {
+        isHomeFeed = false
+        if (::player.isInitialized) player.pause()
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(page)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(TextView(this).apply {
+            text = "‹"; textSize = 30f; setTextColor(Color.WHITE)
+            setOnClickListener { showFeed() }
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        top.addView(text("FREE VIDEO PLAYLISTS", 17f, Color.WHITE, true))
+        root.addView(top)
+        root.addView(text("Add a public YouTube playlist once. Its videos stream from YouTube inside Nexora; they are not copied to Nexora storage.",
+            12f, 0xFF9AA9BC.toInt()).apply { setPadding(0, dp(8), 0, dp(16)) })
+        val add = channelButton("＋  Add playlist link").apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(15).toFloat(); setColor(0xFF245DB7.toInt())
+            }
+            setTextColor(Color.WHITE)
+            setOnClickListener {
+                val fields = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), 0)
+                }
+                val name = EditText(this@MainActivity).apply {
+                    hint = "Category / playlist name (e.g. Anime)"
+                    setTextColor(Color.WHITE); setHintTextColor(0xFF888888.toInt())
+                }
+                val url = EditText(this@MainActivity).apply {
+                    hint = "Paste YouTube playlist URL"
+                    setTextColor(Color.WHITE); setHintTextColor(0xFF888888.toInt())
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                }
+                fields.addView(name); fields.addView(url)
+                AlertDialog.Builder(this@MainActivity).setTitle("Add a playlist")
+                    .setMessage("Use a public playlist with embedding enabled.")
+                    .setView(fields)
+                    .setPositiveButton("Save") { _, _ -> savePlaylist(name.text.toString().trim(), url.text.toString().trim()) }
+                    .setNegativeButton("Cancel", null).show()
+            }
+        }
+        root.addView(add, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(14) })
+        val list = savedPlaylists()
+        if (list.length() == 0) {
+            root.addView(text("Your playlist library is empty.", 16f, Color.WHITE, true).apply {
+                setPadding(0, dp(24), 0, dp(5))
+            })
+            root.addView(text("Add an official anime, gaming or entertainment playlist to get started. You only add the playlist link, not every video.",
+                12f, 0xFF9AA9BC.toInt()))
+        } else {
+            for (i in 0 until list.length()) {
+                val item = list.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                val title = item.optString("title", "YouTube playlist")
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(15).toFloat(); setColor(panel); setStroke(dp(1), 0xFF293B55.toInt())
+                    }
+                    setPadding(dp(14), dp(12), dp(10), dp(12))
+                }
+                val label = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(text(title, 15f, Color.WHITE, true))
+                    addView(text("YouTube playlist", 11f, 0xFF9AA9BC.toInt()))
+                }
+                row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply {
+                    text = "▶ WATCH"; textSize = 11f; setTypeface(null, Typeface.BOLD)
+                    setTextColor(0xFF78AFFF.toInt()); setPadding(dp(10), dp(10), dp(10), dp(10))
+                    setOnClickListener { showPlaylistPlayer(title, id) }
+                })
+                row.addView(TextView(this).apply {
+                    text = "✕"; textSize = 17f; setTextColor(0xFFFF8C8C.toInt())
+                    setPadding(dp(10), dp(8), dp(6), dp(8))
+                    setOnClickListener {
+                        val updated = org.json.JSONArray()
+                        for (j in 0 until list.length()) if (j != i) updated.put(list.getJSONObject(j))
+                        prefs.edit().putString("youtube_playlists", updated.toString()).apply()
+                        showPlaylistHub()
+                    }
+                })
+                root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+            }
+        }
+        setContentView(root)
+    }
+
+    private fun showPlaylistPlayer(title: String, playlistId: String) {
+        isHomeFeed = false
+        if (::player.isInitialized) player.pause()
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF080D17.toInt()) }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(10), dp(15), dp(10))
+        }
+        bar.addView(TextView(this).apply {
+            text = "‹"; textSize = 30f; setTextColor(Color.WHITE)
+            setOnClickListener { showPlaylistHub() }
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        bar.addView(text(title, 17f, Color.WHITE, true))
+        root.addView(bar)
+        val web = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            webChromeClient = WebChromeClient()
+            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><iframe width="100%" height="100%" style="position:absolute;inset:0;border:0" src="https://www.youtube-nocookie.com/embed/videoseries?list=$playlistId&playsinline=1" title="YouTube playlist" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></body></html>"""
+            loadDataWithBaseURL("https://www.youtube-nocookie.com", html, "text/html", "UTF-8", null)
+        }
+        root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
