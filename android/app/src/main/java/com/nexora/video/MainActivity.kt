@@ -1869,12 +1869,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(26))
         }
-        val banner = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // Channel banner: keep the branded gradient as fallback, with uploaded
+        // cover art behind a dark overlay so creator details remain readable.
+        val banner = FrameLayout(this).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF1C3E6B.toInt(), 0xFF15243A.toInt(), 0xFF121B2A.toInt())
             ).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xFF34577F.toInt()) }
+            clipToOutline = true
+        }
+        val coverImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        banner.addView(coverImage, FrameLayout.LayoutParams(-1, -1))
+        loadCreatorAvatar(profile.optString("cover_url"), coverImage)
+        val bannerShade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x55203050, 0xCC08111F.toInt(), 0xF2080D17.toInt())
+            )
+        }
+        banner.addView(bannerShade, FrameLayout.LayoutParams(-1, -1))
+        val bannerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(18), dp(17), dp(18))
         }
         val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1929,10 +1944,11 @@ class MainActivity : Activity() {
             addView(text("$followerCount followers  ·  $videoCount videos", 13f, 0xFFBDBDBD.toInt(), true))
         }
         identity.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        banner.addView(identity)
-        banner.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFD0D9E7.toInt()).apply {
+        bannerContent.addView(identity)
+        bannerContent.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFD0D9E7.toInt()).apply {
             setPadding(0, dp(16), 0, dp(4))
         })
+        banner.addView(bannerContent, FrameLayout.LayoutParams(-1, -2))
         content.addView(banner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
