@@ -186,12 +186,13 @@ class MainActivity : Activity() {
 
     // Load a stored poster first. Older posts without a stored thumbnail get
     // a real frame extracted from the public video URL instead of a blank logo.
-    private fun bindVideoPoster(post: VideoPost, target: ImageView) {
+    private fun bindVideoPoster(post: VideoPost, target: ImageView, fallback: View? = null) {
         val key = post.postId ?: post.videoUrl
         target.tag = key
         synchronized(posterCache) {
             posterCache[key]?.let {
                 target.setImageBitmap(it)
+                fallback?.visibility = View.GONE
                 return
             }
         }
@@ -239,7 +240,10 @@ class MainActivity : Activity() {
                     posterCache[key] = scaled
                 }
                 runOnUiThread {
-                    if (target.tag == key) target.setImageBitmap(scaled)
+                    if (target.tag == key) {
+                        target.setImageBitmap(scaled)
+                        fallback?.visibility = View.GONE
+                    }
                 }
             }
         }.start()
@@ -365,6 +369,7 @@ class MainActivity : Activity() {
         scroll.addView(content)
 
         val shorts = videos.filter { it.videoType.equals("short", true) }
+            .distinctBy { it.thumbnailUrl?.takeIf { url -> url.isNotBlank() } ?: it.videoUrl }
         if (shorts.isNotEmpty()) {
             val shelfTitle = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -483,7 +488,7 @@ class MainActivity : Activity() {
                     })
                 }
                 posterFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
-                bindVideoPoster(post, poster)
+                bindVideoPoster(post, poster, fallback)
                 val ratio = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(32)) * 9f / 16f).toInt().coerceAtLeast(dp(155))
                 item.addView(posterFrame, LinearLayout.LayoutParams(-1, ratio))
                 val meta = LinearLayout(this).apply {
@@ -517,9 +522,51 @@ class MainActivity : Activity() {
                     })
                 }
                 meta.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-                meta.addView(label("⋮", 22f, muted))
+                val more = label("⋮", 22f, muted).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(10), dp(4), dp(4), dp(4))
+                    setOnClickListener {
+                        val options = arrayOf("Like", "Comments", "Share")
+                        AlertDialog.Builder(this@MainActivity).setItems(options) { _, choice ->
+                            when (choice) {
+                                0 -> if (originalIndex >= 0) togglePostLike(originalIndex)
+                                1 -> if (originalIndex >= 0) openComments(originalIndex)
+                                2 -> {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, post.title + "\n" + post.videoUrl)
+                                    }
+                                    startActivity(Intent.createChooser(send, "Share video"))
+                                }
+                            }
+                        }.show()
+                    }
+                }
+                meta.addView(more)
                 item.addView(meta)
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(54), 0, 0, dp(18))
+                }
+                fun feedAction(caption: String, onTap: () -> Unit): TextView =
+                    label(caption, 11f, muted).apply {
+                        setPadding(0, dp(2), dp(22), dp(3))
+                        setOnClickListener { onTap() }
+                    }
+                actions.addView(feedAction(
+                    if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like"
+                ) { if (originalIndex >= 0) togglePostLike(originalIndex) })
+                actions.addView(feedAction("▤  Comments") { if (originalIndex >= 0) openComments(originalIndex) })
+                actions.addView(feedAction("↗  Share") {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, post.title + "\n" + post.videoUrl)
+                    }
+                    startActivity(Intent.createChooser(send, "Share video"))
+                })
                 content.addView(item, LinearLayout.LayoutParams(-1, -2))
+                content.addView(actions, LinearLayout.LayoutParams(-1, -2))
             }
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
