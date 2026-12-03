@@ -1530,8 +1530,8 @@ class MainActivity : Activity() {
         val username = profile.optString("username", "creator")
         val displayName = profile.optString("display_name").ifBlank { username }
         val bio = profile.optString("bio")
-        val pageColor = 0xFF0F0F0F.toInt()
-        val panelColor = 0xFF1F1F1F.toInt()
+        val pageColor = 0xFF080D17.toInt()
+        val panelColor = 0xFF121B2A.toInt()
         fun profilePanel(fill: Int, radius: Int, stroke: Int = 0) =
             android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(radius).toFloat()
@@ -1542,7 +1542,7 @@ class MainActivity : Activity() {
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            setBackgroundColor(0xFF181818.toInt())
+            setBackgroundColor(0xFF0D1522.toInt())
         }
         toolbar.addView(TextView(this).apply {
             text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
@@ -1565,14 +1565,20 @@ class MainActivity : Activity() {
         }
         val banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = profilePanel(0xFF272727.toInt(), 24, 0xFF383838.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1C3E6B.toInt(), 0xFF15243A.toInt(), 0xFF121B2A.toInt())
+            ).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xFF34577F.toInt()) }
             setPadding(dp(17), dp(18), dp(17), dp(18))
         }
         val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         identity.addView(TextView(this).apply {
             text = displayName.take(1).uppercase(); textSize = 27f; setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = profilePanel(0xFF303030.toInt(), 40, 0xFF6BA6F4.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF5BA6FF.toInt(), 0xFF2858B5.toInt())
+            ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(dp(2), 0xFFB6D8FF.toInt()) }
         }, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
