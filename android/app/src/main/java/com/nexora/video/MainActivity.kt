@@ -1504,30 +1504,139 @@ class MainActivity : Activity() {
             try {
                 val profiles = SupabaseClient.fetchCreatorProfiles(token)
                 val counts = SupabaseClient.fetchFollowerCounts(token)
-                val followed = if (!token.isNullOrBlank() && !userId.isNullOrBlank()) SupabaseClient.fetchFollowingCreatorIds(userId, token) else emptySet()
+                val followed = if (!token.isNullOrBlank() && !userId.isNullOrBlank())
+                    SupabaseClient.fetchFollowingCreatorIds(userId, token) else emptySet()
                 val creators = mutableListOf<org.json.JSONObject>()
                 for (i in 0 until profiles.length()) {
                     val p = profiles.getJSONObject(i)
                     if (p.optString("id") != userId) creators.add(p)
                 }
                 runOnUiThread {
-                    if (creators.isEmpty()) {
-                        AlertDialog.Builder(this).setTitle("Discover creators")
-                            .setMessage("No other creator profiles yet. Invite people to join Nexora Video!")
-                            .setPositiveButton("OK", null).show()
-                        return@runOnUiThread
+                    val dialog = Dialog(this)
+                    val navy = 0xFF0B1422.toInt()
+                    val panel = 0xFF142238.toInt()
+                    val muted = 0xFF9FB1C9.toInt()
+                    fun shape(color: Int, radius: Int, stroke: Int = 0) =
+                        android.graphics.drawable.GradientDrawable().apply {
+                            setColor(color); cornerRadius = dp(radius).toFloat()
+                            if (stroke != 0) setStroke(dp(1), stroke)
+                        }
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = shape(navy, 24, 0xFF2B4260.toInt())
+                        setPadding(dp(20), dp(20), dp(20), dp(16))
                     }
-                    val labels = creators.map { p ->
-                        val id = p.optString("id")
-                        p.optString("display_name") + "  ·  @" + p.optString("username") + "\n" +
-                            (counts[id] ?: 0) + " followers" + if (followed.contains(id)) "  ·  Following" else ""
-                    }.toTypedArray()
-                    AlertDialog.Builder(this).setTitle("Discover creators")
-                        .setItems(labels) { _, which -> openCreatorProfile(creators[which].optString("id")) }
-                        .setNegativeButton("Close", null).show()
+                    val heading = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(TextView(this@MainActivity).apply {
+                                text = "Discover creators"; textSize = 21f
+                                setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
+                            })
+                            addView(TextView(this@MainActivity).apply {
+                                text = "Find people and channels to follow"; textSize = 12f
+                                setTextColor(muted); setPadding(0, dp(4), 0, 0)
+                            })
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                        addView(TextView(this@MainActivity).apply {
+                            text = "✦"; textSize = 23f; setTextColor(0xFF70AFFF.toInt())
+                        })
+                    }
+                    card.addView(heading)
+                    val list = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(0, dp(17), 0, dp(8))
+                    }
+                    if (creators.isEmpty()) {
+                        list.addView(TextView(this).apply {
+                            text = "No other creator profiles yet. Invite people to join Nexora Video!"
+                            textSize = 14f; setTextColor(muted)
+                            setPadding(dp(14), dp(18), dp(14), dp(18))
+                            background = shape(panel, 16)
+                        })
+                    } else {
+                        creators.forEachIndexed { index, profile ->
+                            val id = profile.optString("id")
+                            val name = profile.optString("display_name").ifBlank { profile.optString("username", "Creator") }
+                            val username = profile.optString("username", "creator")
+                            val isFollowing = followed.contains(id)
+                            val row = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                background = shape(panel, 16, 0xFF263D5B.toInt())
+                                setPadding(dp(12), dp(12), dp(12), dp(12))
+                                isClickable = true; isFocusable = true
+                                setOnClickListener {
+                                    dialog.dismiss()
+                                    openCreatorProfile(id)
+                                }
+                            }
+                            val avatar = TextView(this).apply {
+                                text = name.take(1).uppercase()
+                                textSize = 18f; gravity = Gravity.CENTER
+                                setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+                                background = shape(0xFF2865B8.toInt(), 30)
+                            }
+                            row.addView(avatar, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(12) })
+                            val details = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(TextView(this@MainActivity).apply {
+                                    text = name; textSize = 15f; setTextColor(Color.WHITE)
+                                    setTypeface(null, Typeface.BOLD); maxLines = 1
+                                })
+                                addView(TextView(this@MainActivity).apply {
+                                    text = "@$username"; textSize = 12f; setTextColor(0xFF8FB8F5.toInt())
+                                    setPadding(0, dp(2), 0, 0)
+                                })
+                                addView(TextView(this@MainActivity).apply {
+                                    text = "${counts[id] ?: 0} followers"; textSize = 11f
+                                    setTextColor(muted); setPadding(0, dp(4), 0, 0)
+                                })
+                            }
+                            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                            row.addView(TextView(this).apply {
+                                text = if (isFollowing) "FOLLOWING" else "VIEW"
+                                textSize = 9f; setTypeface(null, Typeface.BOLD)
+                                setTextColor(if (isFollowing) 0xFF9FB1C9.toInt() else 0xFF80B5FF.toInt())
+                            })
+                            list.addView(row)
+                            if (index < creators.lastIndex) {
+                                list.addView(View(this).apply { setBackgroundColor(Color.TRANSPARENT) },
+                                    LinearLayout.LayoutParams(1, dp(8)))
+                            }
+                        }
+                    }
+                    val scroll = ScrollView(this).apply {
+                        isFillViewport = false
+                        addView(list)
+                    }
+                    card.addView(scroll, LinearLayout.LayoutParams(-1, dp(280)))
+                    val close = TextView(this).apply {
+                        text = "DONE"; textSize = 12f; gravity = Gravity.CENTER
+                        setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+                        background = shape(0xFF2865B8.toInt(), 14)
+                        setPadding(dp(18), dp(13), dp(18), dp(13))
+                        setOnClickListener { dialog.dismiss() }
+                    }
+                    card.addView(close, LinearLayout.LayoutParams(-1, dp(46)))
+                    dialog.setContentView(card)
+                    dialog.window?.let { w ->
+                        w.setBackgroundDrawableResource(android.R.color.transparent)
+                        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                        w.setDimAmount(0.58f)
+                        w.setLayout((resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280)),
+                            android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                    }
+                    dialog.show()
+                    dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280)),
+                        android.view.WindowManager.LayoutParams.WRAP_CONTENT)
                 }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, "Creators unavailable: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show() }
+                runOnUiThread {
+                    Toast.makeText(this, "Creators unavailable: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                }
             }
         }.start()
     }
