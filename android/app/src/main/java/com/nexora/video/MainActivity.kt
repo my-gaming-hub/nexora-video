@@ -2947,10 +2947,9 @@ class MainActivity : Activity() {
             settings.loadsImagesAutomatically = true
             webChromeClient = WebChromeClient()
             webViewClient = WebViewClient()
-            CookieManager.getInstance().apply {
-                setAcceptCookie(true)
-                setAcceptThirdPartyCookies(this@apply, true)
-            }
+            val cookies = CookieManager.getInstance()
+            cookies.setAcceptCookie(true)
+            cookies.setAcceptThirdPartyCookies(this, true)
             // Load the YouTube player as the top-level page. This avoids iframe
             // sizing/origin problems that can leave the playlist visible but inert.
             loadUrl("https://www.youtube-nocookie.com/embed/videoseries?list=$playlistId&playsinline=1&rel=0")
