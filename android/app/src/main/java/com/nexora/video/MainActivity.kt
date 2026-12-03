@@ -1375,15 +1375,45 @@ class MainActivity : Activity() {
     @Deprecated("Legacy callback kept for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 100 && resultCode == RESULT_OK && data?.data != null) {
-            val uri = data.data!!
-            try {
-                contentResolver.takePersistableUriPermission(
-                    uri, data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) { }
+        if (resultCode != RESULT_OK || data?.data == null) return
+        val uri = data.data!!
+        if (requestCode == 100) {
+            try { contentResolver.takePersistableUriPermission(uri, data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
             confirmVideoDetails(uri)
+        } else if (requestCode == 101 || requestCode == 102) {
+            val userId = authPrefs.getString("user_id", null)
+            val token = authPrefs.getString("access_token", null)
+            if (userId.isNullOrBlank() || token.isNullOrBlank()) {
+                Toast.makeText(this, "Sign in again to update your channel images.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val kind = if (requestCode == 101) "avatar" else "cover"
+            Toast.makeText(this, "Uploading $kind…", Toast.LENGTH_SHORT).show()
+            Thread {
+                try {
+                    val url = SupabaseClient.uploadCreatorImage(contentResolver, uri, userId, token, kind)
+                    if (kind == "avatar") SupabaseClient.updateCreatorImages(userId, token, avatarUrl = url)
+                    else SupabaseClient.updateCreatorImages(userId, token, coverUrl = url)
+                    runOnUiThread {
+                        Toast.makeText(this, if (kind == "avatar") "Profile picture updated." else "Cover photo updated.", Toast.LENGTH_SHORT).show()
+                        openCreatorProfile(userId)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Image upload failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
         }
+    }
+
+    private fun pickCreatorImage(requestCode: Int) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, requestCode)
     }
 
     private fun showProfile() {
@@ -2155,10 +2185,15 @@ class MainActivity : Activity() {
         val username = field("Username", profile.optString("username"))
         val display = field("Channel display name", profile.optString("display_name"))
         val bio = field("Tell viewers about your channel", profile.optString("bio"), true)
+        val avatarPick = channelButton("＋  Change profile picture")
+        val coverPick = channelButton("▧  Change cover photo")
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(4))
-            addView(text("CHANNEL IDENTITY", 10f, 0xFF91B9F0.toInt(), true).apply { letterSpacing = 0.1f })
+            addView(text("CHANNEL ART", 10f, 0xFF91B9F0.toInt(), true).apply { letterSpacing = 0.1f })
+            addView(avatarPick, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(9) })
+            addView(coverPick, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+            addView(text("CHANNEL IDENTITY", 10f, 0xFF91B9F0.toInt(), true).apply { setPadding(0, dp(17), 0, 0) })
             addView(username, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
             addView(text("DISPLAY NAME", 10f, 0xFF91B9F0.toInt(), true).apply { setPadding(0, dp(16), 0, 0) })
             addView(display, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
@@ -2166,6 +2201,8 @@ class MainActivity : Activity() {
             addView(bio, LinearLayout.LayoutParams(-1, dp(112)).apply { topMargin = dp(8) })
             addView(text("Your username must be 3–24 characters: letters, numbers or underscores.", 11f, 0xFF91A3BC.toInt()).apply { setPadding(0, dp(12), 0, 0) })
         }
+        avatarPick.setOnClickListener { pickCreatorImage(101) }
+        coverPick.setOnClickListener { pickCreatorImage(102) }
         val dialog = AlertDialog.Builder(this).setTitle("Customize your channel").setView(form)
             .setPositiveButton("Save changes", null).setNegativeButton("Cancel", null).create()
         dialog.setOnShowListener {
