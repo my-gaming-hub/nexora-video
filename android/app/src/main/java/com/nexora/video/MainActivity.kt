@@ -190,17 +190,22 @@ class MainActivity : Activity() {
         preSearchLikedPostIds?.let { likedPostIds = it.toMutableSet(); preSearchLikedPostIds = null }
         if (::player.isInitialized) player.pause()
 
-        // A cleaner YouTube-inspired dark surface with Nexora blue for active controls.
-        val page = 0xFF0F0F0F.toInt()
-        val panel = 0xFF181818.toInt()
-        val muted = 0xFFAAAAAA.toInt()
-
-        fun rounded(fill: Int, radius: Int, stroke: Int = 0): android.graphics.drawable.GradientDrawable =
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val muted = 0xFF9AA9BC.toInt()
+        val accent = 0xFF438DFF.toInt()
+        fun surface(fill: Int, radius: Int, stroke: Int = 0) =
             android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = dp(radius).toFloat()
                 setColor(fill)
                 if (stroke != 0) setStroke(dp(1), stroke)
+            }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(null, Typeface.BOLD)
             }
 
         val root = LinearLayout(this).apply {
@@ -208,127 +213,121 @@ class MainActivity : Activity() {
             setBackgroundColor(page)
         }
 
+        // Compact creator-first app bar.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(13), dp(16), dp(12))
+            setPadding(dp(18), dp(12), dp(16), dp(12))
         }
-        val mark = TextView(this).apply {
+        val logo = TextView(this).apply {
             text = "JB"
             textSize = 15f
-            setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = rounded(0xFF246BDE.toInt(), 13)
-            contentDescription = "JB Creation"
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF56A5FF.toInt(), 0xFF2456C8.toInt())
+            ).apply { cornerRadius = dp(15).toFloat() }
         }
-        header.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+        header.addView(logo, LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(11) })
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("Nexora", 22f, Color.WHITE, true).apply { letterSpacing = 0.01f })
-            addView(text("Your world. Your creators.", 10f, 0xFFAAAAAA.toInt()))
+            addView(label("Nexora", 22f, Color.WHITE, true))
+            addView(label("VIDEO", 9f, 0xFF8FA7C7.toInt(), true).apply { letterSpacing = 0.22f })
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val search = TextView(this).apply {
-            text = "⌕"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(panel, 14, 0xFF383838.toInt())
-            setOnClickListener { showSearch() }
-        }
-        header.addView(search, LinearLayout.LayoutParams(dp(44), dp(42)).apply { marginEnd = dp(9) })
-        val settings = TextView(this).apply {
-            text = "⚙"
-            textSize = 19f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFB9D5FF.toInt())
-            background = rounded(panel, 14, 0xFF383838.toInt())
-            setOnClickListener { showSettings() }
-        }
-        header.addView(settings, LinearLayout.LayoutParams(dp(44), dp(42)))
+        fun headerAction(symbol: String, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFEAF2FF.toInt())
+                background = surface(panel, 15, 0xFF25354B.toInt())
+                setOnClickListener { action() }
+            }
+        header.addView(headerAction("⌕") { showSearch() },
+            LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(9) })
+        header.addView(headerAction("⚙") { showSettings() },
+            LinearLayout.LayoutParams(dp(43), dp(43)))
         root.addView(header)
 
-        val sectionTitle = LinearLayout(this).apply {
+        val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(5), dp(18), dp(10))
-            addView(text("Home", 20f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+            setPadding(dp(18), dp(5), dp(18), dp(12))
+            addView(label("Discover", 25f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(label("YOUR FEED", 9f, 0xFF78AFFF.toInt(), true).apply { letterSpacing = 0.16f })
         }
-        root.addView(sectionTitle)
+        root.addView(titleRow)
 
-        val chipScroll = android.widget.HorizontalScrollView(this).apply {
+        val categoryScroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
-            setPadding(dp(12), 0, dp(12), dp(13))
+            setPadding(dp(16), 0, dp(16), dp(15))
         }
-        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("All", "Following", "Latest", "Popular").forEach { option ->
             val selected = homeSort == option
             val chip = TextView(this).apply {
                 text = option
-                textSize = 13f
+                textSize = 12f
                 gravity = Gravity.CENTER
                 setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (selected) 0xFF101010.toInt() else 0xFFE5E5E5.toInt())
-                background = rounded(if (selected) 0xFF3EA6FF.toInt() else panel, 22, if (selected) 0 else 0xFF383838.toInt())
-                setPadding(dp(18), dp(9), dp(18), dp(9))
+                setTextColor(if (selected) Color.WHITE else 0xFFB7C5D8.toInt())
+                background = surface(if (selected) 0xFF245DB7.toInt() else panel, 22,
+                    if (selected) 0xFF5799FF.toInt() else 0xFF26364B.toInt())
+                setPadding(dp(18), dp(10), dp(18), dp(10))
                 setOnClickListener {
                     homeSort = option
-                    if (option == "Following") {
-                        currentMode = "Following"
-                        loadRemoteVideos(true)
-                    } else if (option == "All") {
-                        currentMode = "For You"
-                        loadRemoteVideos(false)
-                    } else {
-                        currentMode = "For You"
-                        showFeed()
+                    when (option) {
+                        "Following" -> { currentMode = "Following"; loadRemoteVideos(true) }
+                        "All" -> { currentMode = "For You"; loadRemoteVideos(false) }
+                        else -> { currentMode = "For You"; showFeed() }
                     }
                 }
             }
-            chips.addView(chip, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(8) })
+            categoryRow.addView(chip, LinearLayout.LayoutParams(-2, dp(39)).apply { marginEnd = dp(8) })
         }
-        chipScroll.addView(chips)
-        root.addView(chipScroll)
+        categoryScroll.addView(categoryRow)
+        root.addView(categoryScroll)
 
-        val scroll = ScrollView(this).apply { setFillViewport(true); clipToPadding = false }
-        val list = LinearLayout(this).apply {
+        val scroll = ScrollView(this).apply {
+            setFillViewport(true)
+            clipToPadding = false
+        }
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, dp(14), dp(18))
+            setPadding(dp(16), dp(2), dp(16), dp(20))
         }
-        scroll.addView(list)
+        scroll.addView(content)
 
-        // A horizontal Shorts shelf gives Home a familiar YouTube browsing rhythm
-        // without turning the entire feed into a vertical swipe interface.
-        val homeShorts = videos.filter { it.videoType.equals("short", true) }
-        if (homeShorts.isNotEmpty()) {
-            val shelfHeader = LinearLayout(this).apply {
+        val shorts = videos.filter { it.videoType.equals("short", true) }
+        if (shorts.isNotEmpty()) {
+            val shelfTitle = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), dp(4), dp(2), dp(10))
-                addView(text("Shorts", 19f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-                addView(text("SEE ALL  ›", 10f, 0xFF3EA6FF.toInt(), true).apply {
+                setPadding(dp(2), dp(3), dp(2), dp(11))
+                addView(label("▶  Shorts", 19f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(label("VIEW ALL  ›", 10f, 0xFF78AFFF.toInt(), true).apply {
                     setOnClickListener { showShortsScreen() }
                 })
             }
-            list.addView(shelfHeader)
+            content.addView(shelfTitle)
             val shelfScroll = android.widget.HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 clipToPadding = false
-                setPadding(0, 0, 0, dp(15))
+                setPadding(0, 0, 0, dp(20))
             }
-            val shelfItems = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            homeShorts.take(12).forEachIndexed { shortIndex, short ->
+            val shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            shorts.take(12).forEachIndexed { index, post ->
                 val tile = FrameLayout(this).apply {
-                    background = rounded(0xFF252525.toInt(), 14, 0xFF383838.toInt())
+                    background = surface(0xFF172337.toInt(), 18, 0xFF30445F.toInt())
                     clipToOutline = true
-                    isClickable = true
-                    isFocusable = true
                     setOnClickListener {
                         preShortsVideos = videos
-                        videos = homeShorts
-                        showWatchScreen(shortIndex)
+                        videos = shorts
+                        showWatchScreen(index)
                     }
                 }
                 val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -336,130 +335,116 @@ class MainActivity : Activity() {
                 val shade = View(this).apply {
                     background = android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(0x00000000, 0xCC000000.toInt())
+                        intArrayOf(0x00000000, 0xE6000000.toInt())
                     )
                 }
                 tile.addView(shade, FrameLayout.LayoutParams(-1, -1))
-                val label = TextView(this).apply {
-                    text = short.title
+                tile.addView(TextView(this).apply {
+                    text = post.title
                     textSize = 11f
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(Color.WHITE)
                     setTypeface(null, Typeface.BOLD)
-                    setPadding(dp(8), dp(5), dp(8), dp(7))
                     gravity = Gravity.BOTTOM
-                }
-                tile.addView(label, FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM))
-                val playMark = TextView(this).apply {
+                    setPadding(dp(9), dp(5), dp(9), dp(9))
+                }, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM))
+                tile.addView(TextView(this).apply {
                     text = "▶"
                     textSize = 13f
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
-                    background = rounded(0x99000000.toInt(), 20)
-                }
-                tile.addView(playMark, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
-                val thumbUrl = short.thumbnailUrl
-                if (!thumbUrl.isNullOrBlank() && thumbUrl.startsWith("https://")) {
+                    background = surface(0x99000000.toInt(), 30)
+                }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+                val url = post.thumbnailUrl
+                if (!url.isNullOrBlank() && url.startsWith("https://")) {
                     Thread {
                         try {
-                            val bitmap = java.net.URL(thumbUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                            val bitmap = java.net.URL(url).openStream().use { BitmapFactory.decodeStream(it) }
                             if (bitmap != null) runOnUiThread { poster.setImageBitmap(bitmap) }
                         } catch (_: Exception) { }
                     }.start()
                 }
-                shelfItems.addView(tile, LinearLayout.LayoutParams(dp(116), dp(184)).apply {
-                    marginEnd = dp(10)
-                })
+                shelf.addView(tile, LinearLayout.LayoutParams(dp(128), dp(202)).apply { marginEnd = dp(11) })
             }
-            shelfScroll.addView(shelfItems)
-            list.addView(shelfScroll)
+            shelfScroll.addView(shelf)
+            content.addView(shelfScroll)
         }
 
-        // Shorts have their own dedicated vertical feed. Keep the Home
-        // browsing list focused on regular videos instead of presenting Shorts
-        // as ordinary landscape video cards.
-        val regularVideos = videos.filterNot { it.videoType.equals("short", true) }
+        val regular = videos.filterNot { it.videoType.equals("short", true) }
         val displayed = when (homeSort) {
-            "Popular" -> regularVideos.sortedByDescending { it.likeCount }
-            "Latest" -> regularVideos.sortedByDescending {
+            "Popular" -> regular.sortedByDescending { it.likeCount }
+            "Latest" -> regular.sortedByDescending {
                 runCatching { java.time.Instant.parse(it.createdAt).toEpochMilli() }.getOrDefault(0L)
             }
-            else -> regularVideos
+            else -> regular
         }
         if (displayed.isEmpty()) {
             val empty = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = rounded(panel, 24, 0xFF383838.toInt())
-                setPadding(dp(24), dp(42), dp(24), dp(42))
-                val hasShorts = videos.any { it.videoType.equals("short", true) }
-                addView(text(if (hasShorts) "Your Shorts are ready" else "Your feed starts here", 20f, Color.WHITE, true).apply {
+                background = surface(panel, 24, 0xFF293B55.toInt())
+                setPadding(dp(24), dp(36), dp(24), dp(34))
+                addView(TextView(this@MainActivity).apply {
+                    text = "✦"
+                    textSize = 34f
                     gravity = Gravity.CENTER
+                    setTextColor(0xFF78AFFF.toInt())
                 })
-                addView(text(
-                    if (hasShorts) "Short-form uploads live in the Shorts tab. Regular videos will appear here."
-                    else "When creators publish videos, they'll appear here. No demo clips.",
+                addView(label(if (shorts.isNotEmpty()) "Your Shorts are ready" else "Your next favourite starts here",
+                    19f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(5)) })
+                addView(label(
+                    if (shorts.isNotEmpty()) "Short videos are waiting in the Shorts tab. Full-length uploads will appear here."
+                    else "When creators publish videos, they will appear here. No demo content.",
                     13f, muted
-                ).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(9), 0, dp(18))
-                })
-                addView(channelButton(if (hasShorts) "Watch Shorts" else "Discover creators").apply {
-                    setOnClickListener { if (hasShorts) showShortsScreen() else discoverCreators() }
-                }, LinearLayout.LayoutParams(-1, dp(46)))
+                ).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, dp(18)) })
+                addView(channelButton(if (shorts.isNotEmpty()) "Explore Shorts" else "Discover creators").apply {
+                    setOnClickListener { if (shorts.isNotEmpty()) showShortsScreen() else discoverCreators() }
+                }, LinearLayout.LayoutParams(-1, dp(47)))
             }
-            list.addView(empty)
+            content.addView(empty)
         } else {
             displayed.forEach { post ->
-                val originalIndex = videos.indexOfFirst { it.postId == post.postId && !it.postId.isNullOrBlank() }
+                val originalIndex = videos.indexOfFirst { !it.postId.isNullOrBlank() && it.postId == post.postId }
                     .let { if (it >= 0) it else videos.indexOf(post) }
-                // YouTube-style feed item: full-width 16:9 thumbnail, then a
-                // compact metadata row. Avoid nesting every upload inside a bulky card.
-                val card = LinearLayout(this).apply {
+                val item = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setBackgroundColor(page)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { if (originalIndex >= 0) showWatchScreen(originalIndex) }
                 }
-                val thumbnail = FrameLayout(this).apply {
-                    setBackgroundColor(0xFF242424.toInt())
+                val posterFrame = FrameLayout(this).apply {
+                    background = surface(0xFF172337.toInt(), 18, 0xFF293D59.toInt())
                     clipToOutline = true
                 }
-                val imageUrl = post.thumbnailUrl
-                if (!imageUrl.isNullOrBlank() && imageUrl.startsWith("https://")) {
-                    val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-                    thumbnail.addView(image, FrameLayout.LayoutParams(-1, -1))
+                val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                posterFrame.addView(poster, FrameLayout.LayoutParams(-1, -1))
+                val thumb = post.thumbnailUrl
+                if (!thumb.isNullOrBlank() && thumb.startsWith("https://")) {
                     Thread {
                         try {
-                            val bitmap = java.net.URL(imageUrl).openStream().use { BitmapFactory.decodeStream(it) }
-                            if (bitmap != null) runOnUiThread { image.setImageBitmap(bitmap) }
+                            val bitmap = java.net.URL(thumb).openStream().use { BitmapFactory.decodeStream(it) }
+                            if (bitmap != null) runOnUiThread { poster.setImageBitmap(bitmap) }
                         } catch (_: Exception) { }
                     }.start()
                 } else {
-                    val placeholder = LinearLayout(this).apply {
+                    val fallback = LinearLayout(this).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
-                        setBackgroundColor(0xFF202020.toInt())
-                        addView(text("N", 36f, 0xFF5D91D4.toInt(), true).apply {
-                            gravity = Gravity.CENTER
-                            letterSpacing = 0.16f
-                        })
-                        addView(text("NEXORA VIDEO", 10f, 0xFFAAAAAA.toInt(), true).apply {
+                        addView(label("N", 39f, 0xFF76AFFF.toInt(), true).apply { gravity = Gravity.CENTER })
+                        addView(label("NEXORA VIDEO", 9f, 0xFF9AAEC8.toInt(), true).apply {
                             gravity = Gravity.CENTER
                             letterSpacing = 0.18f
                         })
                     }
-                    thumbnail.addView(placeholder, FrameLayout.LayoutParams(-1, -1))
+                    posterFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
                 }
-                val thumbnailHeight = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(28)) * 9f / 16f).toInt().coerceAtLeast(dp(150))
-                card.addView(thumbnail, LinearLayout.LayoutParams(-1, thumbnailHeight))
-
-                val details = LinearLayout(this).apply {
+                val ratio = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(32)) * 9f / 16f).toInt().coerceAtLeast(dp(155))
+                item.addView(posterFrame, LinearLayout.LayoutParams(-1, ratio))
+                val meta = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(2), dp(11), dp(2), dp(18))
+                    setPadding(dp(2), dp(12), dp(2), dp(20))
                 }
                 val avatar = TextView(this).apply {
                     text = post.creator.removePrefix("@").take(1).uppercase()
@@ -467,43 +452,52 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.WHITE)
-                    background = rounded(0xFF303030.toInt(), 24)
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xFF377DDC.toInt(), 0xFF1B3768.toInt())
+                    ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
                 }
-                details.addView(avatar, LinearLayout.LayoutParams(dp(42), dp(42)))
-                val words = LinearLayout(this).apply {
+                meta.addView(avatar, LinearLayout.LayoutParams(dp(43), dp(43)))
+                val details = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(12), 0, dp(8), 0)
-                    addView(text(post.title, 15f, Color.WHITE, true).apply {
+                    addView(label(post.title, 15f, Color.WHITE, true).apply {
                         maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
-                    addView(text(post.creator + "  ·  " + post.likes + " likes", 12f, 0xFFAAAAAA.toInt()).apply {
+                    addView(label(post.creator + "  ·  " + post.likes + " likes", 12f, muted).apply {
                         setPadding(0, dp(5), 0, 0)
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
                 }
-                details.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-                card.addView(details)
-                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                meta.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                meta.addView(label("⋮", 22f, muted))
+                item.addView(meta)
+                content.addView(item, LinearLayout.LayoutParams(-1, -2))
             }
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(7), dp(7), dp(7), dp(8))
-            background = rounded(0xFF0F0F0F.toInt(), 18, 0xFF303030.toInt())
+        val navWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0D1522.toInt())
+            setPadding(dp(8), dp(8), dp(8), dp(7))
         }
-        listOf("⌂\nHome", "▣\nShorts", "＋\nCreate", "◉\nYou").forEachIndexed { index, label ->
-            val item = TextView(this).apply {
-                text = label
+        val divider = View(this).apply { setBackgroundColor(0xFF22334A.toInt()) }
+        navWrap.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val navItems = listOf("⌂\nHome", "▣\nShorts", "＋\nCreate", "◉\nYou")
+        navItems.forEachIndexed { index, value ->
+            val selected = index == 0
+            val cell = TextView(this).apply {
+                text = value
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setTypeface(null, if (index == 0) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (index == 0) 0xFF3EA6FF.toInt() else 0xFFCCCCCC.toInt())
-                setPadding(dp(4), dp(5), dp(4), dp(5))
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (selected) 0xFF72AAFF.toInt() else 0xFF9AAAC0.toInt())
+                setPadding(dp(3), dp(7), dp(3), dp(5))
                 setOnClickListener {
                     when (index) {
                         0 -> { homeSort = "All"; showFeed() }
@@ -513,14 +507,10 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            bottom.addView(item, LinearLayout.LayoutParams(0, dp(50), 1f))
+            nav.addView(cell, LinearLayout.LayoutParams(0, dp(51), 1f))
         }
-        val bottomWrap = FrameLayout(this).apply {
-            setPadding(dp(12), dp(7), dp(12), dp(9))
-            setBackgroundColor(page)
-            addView(bottom, FrameLayout.LayoutParams(-1, -2))
-        }
-        root.addView(bottomWrap)
+        navWrap.addView(nav)
+        root.addView(navWrap)
         setContentView(root)
     }
 
