@@ -1651,7 +1651,7 @@ class MainActivity : Activity() {
                     if (followedIds.contains(profile.optString("id"))) creators.add(profile)
                 }
                 runOnUiThread {
-                    countLabel.text = "\${creators.size} \${if (creators.size == 1) "creator" else "creators"} followed"
+                    countLabel.text = "${creators.size} ${if (creators.size == 1) "creator" else "creators"} followed"
                     list.removeAllViews()
                     list.addView(label("FOLLOWED CHANNELS", 10f, muted, true).apply {
                         letterSpacing = 0.12f
