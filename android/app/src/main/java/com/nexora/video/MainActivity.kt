@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private var currentMode = "For You"
     private var homeSort = "All"
     private var watchingVideo = false
+    private var isHomeFeed = true
     private var preShortsVideos: List<VideoPost>? = null
     private var preSearchVideos: List<VideoPost>? = null
     private var preSearchLikedPostIds: Set<String>? = null
@@ -279,6 +280,8 @@ class MainActivity : Activity() {
     }
 
     private fun showFeed() {
+        isHomeFeed = true
+
         watchingVideo = false
         preShortsVideos?.let { videos = it; preShortsVideos = null }
         preSearchVideos?.let { videos = it; preSearchVideos = null }
@@ -638,6 +641,8 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showWatchScreen(index: Int) {
+        isHomeFeed = false
+
         if (index !in videos.indices) return
         if (preShortsVideos == null) { showStandardWatchScreen(index); return }
         watchingVideo = true
@@ -694,6 +699,8 @@ class MainActivity : Activity() {
     }
 
     private fun showStandardWatchScreen(index: Int) {
+        isHomeFeed = false
+
         if (index !in videos.indices) return
         watchingVideo = true
         val post = videos[index]; val page = 0xFF0F0F0F.toInt(); val panel = 0xFF202020.toInt(); val muted = 0xFFAAAAAA.toInt()
@@ -1783,6 +1790,8 @@ class MainActivity : Activity() {
     }
 
     private fun showCreatorChannel(profile: org.json.JSONObject, posts: org.json.JSONArray, communityPosts: org.json.JSONArray, followerCount: Int, viewCount: Int, initiallyFollowing: Boolean, isOwner: Boolean, isVerified: Boolean) {
+        isHomeFeed = false
+
         val creatorId = profile.optString("id")
         val videoCount = posts.length()
         var following = initiallyFollowing
@@ -2357,6 +2366,8 @@ class MainActivity : Activity() {
     }
 
     private fun showAccountDialog() {
+        isHomeFeed = false
+
         var createAccount = false
         var passwordVisible = false
 
@@ -2592,6 +2603,8 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
+        isHomeFeed = false
+
         val page = 0xFF080D17.toInt()
         val panel = 0xFF121B2A.toInt()
         val muted = 0xFF9AA9BC.toInt()
@@ -2798,8 +2811,11 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (watchingVideo) {
+        // Only leave the app when the user is already on the Home feed.
+        // Every secondary full-screen destination returns to Home instead.
+        if (!isHomeFeed || watchingVideo) {
             if (::player.isInitialized) player.pause()
+            watchingVideo = false
             showFeed()
             return
         }
