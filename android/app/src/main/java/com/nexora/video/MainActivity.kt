@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private var autoplay = true
     private var loopVideo = false
     private var dataSaver = false
+    private val posterCache = linkedMapOf<String, Bitmap>()
 
     // Only creator-uploaded, published Nexora posts belong in the feed.
     // No demo clips or external sample videos are bundled.
@@ -182,6 +183,67 @@ class MainActivity : Activity() {
             if (bold) setTypeface(null, Typeface.BOLD)
             setPadding(0, 4, 0, 4)
         }
+
+    // Load a stored poster first. Older posts without a stored thumbnail get
+    // a real frame extracted from the public video URL instead of a blank logo.
+    private fun bindVideoPoster(post: VideoPost, target: ImageView) {
+        val key = post.postId ?: post.videoUrl
+        target.tag = key
+        synchronized(posterCache) {
+            posterCache[key]?.let {
+                target.setImageBitmap(it)
+                return
+            }
+        }
+        Thread {
+            var bitmap: Bitmap? = null
+            val thumbnail = post.thumbnailUrl
+            if (!thumbnail.isNullOrBlank() && thumbnail.startsWith("https://")) {
+                try {
+                    val connection = java.net.URL(thumbnail).openConnection().apply {
+                        connectTimeout = 8000
+                        readTimeout = 10000
+                    }
+                    bitmap = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                } catch (_: Exception) { }
+            }
+            if (bitmap == null) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(post.videoUrl, HashMap())
+                    val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                        ?.toLongOrNull() ?: 0L
+                    val frameTime = if (duration > 0L) (duration * 1000L / 3L).coerceIn(0L, 4_000_000L)
+                        else 1_000_000L
+                    bitmap = retriever.getFrameAtTime(frameTime, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } catch (_: Exception) {
+                    // Keep the branded fallback visible if the host blocks frame extraction.
+                } finally {
+                    try { retriever.release() } catch (_: Exception) { }
+                }
+            }
+            if (bitmap != null) {
+                val original = bitmap!!
+                val scaled = if (original.width > 720) {
+                    val h = (720f * original.height / original.width).toInt().coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(original, 720, h, true).also {
+                        if (it !== original) original.recycle()
+                    }
+                } else original
+                synchronized(posterCache) {
+                    if (posterCache.size >= 24) {
+                        val firstKey = posterCache.keys.firstOrNull()
+                        if (firstKey != null) posterCache.remove(firstKey)
+                    }
+                    posterCache[key] = scaled
+                }
+                runOnUiThread {
+                    if (target.tag == key) target.setImageBitmap(scaled)
+                }
+            }
+        }.start()
+    }
 
     private fun showFeed() {
         watchingVideo = false
@@ -356,15 +418,7 @@ class MainActivity : Activity() {
                     setTextColor(Color.WHITE)
                     background = surface(0x99000000.toInt(), 30)
                 }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-                val url = post.thumbnailUrl
-                if (!url.isNullOrBlank() && url.startsWith("https://")) {
-                    Thread {
-                        try {
-                            val bitmap = java.net.URL(url).openStream().use { BitmapFactory.decodeStream(it) }
-                            if (bitmap != null) runOnUiThread { poster.setImageBitmap(bitmap) }
-                        } catch (_: Exception) { }
-                    }.start()
-                }
+                bindVideoPoster(post, poster)
                 shelf.addView(tile, LinearLayout.LayoutParams(dp(128), dp(202)).apply { marginEnd = dp(11) })
             }
             shelfScroll.addView(shelf)
@@ -419,26 +473,17 @@ class MainActivity : Activity() {
                 }
                 val poster = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
                 posterFrame.addView(poster, FrameLayout.LayoutParams(-1, -1))
-                val thumb = post.thumbnailUrl
-                if (!thumb.isNullOrBlank() && thumb.startsWith("https://")) {
-                    Thread {
-                        try {
-                            val bitmap = java.net.URL(thumb).openStream().use { BitmapFactory.decodeStream(it) }
-                            if (bitmap != null) runOnUiThread { poster.setImageBitmap(bitmap) }
-                        } catch (_: Exception) { }
-                    }.start()
-                } else {
-                    val fallback = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
+                val fallback = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    addView(label("N", 39f, 0xFF76AFFF.toInt(), true).apply { gravity = Gravity.CENTER })
+                    addView(label("NEXORA VIDEO", 9f, 0xFF9AAEC8.toInt(), true).apply {
                         gravity = Gravity.CENTER
-                        addView(label("N", 39f, 0xFF76AFFF.toInt(), true).apply { gravity = Gravity.CENTER })
-                        addView(label("NEXORA VIDEO", 9f, 0xFF9AAEC8.toInt(), true).apply {
-                            gravity = Gravity.CENTER
-                            letterSpacing = 0.18f
-                        })
-                    }
-                    posterFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+                        letterSpacing = 0.18f
+                    })
                 }
+                posterFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+                bindVideoPoster(post, poster)
                 val ratio = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - dp(32)) * 9f / 16f).toInt().coerceAtLeast(dp(155))
                 item.addView(posterFrame, LinearLayout.LayoutParams(-1, ratio))
                 val meta = LinearLayout(this).apply {
