@@ -2577,6 +2577,31 @@ class MainActivity : Activity() {
         }
         card.addView(emailInput, LinearLayout.LayoutParams(-1, dp(56)))
 
+        addFieldLabel("DISPLAY NAME")
+        val displayNameInput = makeField(
+            "How people see you",
+            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        ).apply {
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
+            visibility = View.GONE
+        }
+        card.addView(displayNameInput, LinearLayout.LayoutParams(-1, dp(56)).apply {
+            topMargin = dp(7)
+        })
+
+        addFieldLabel("USERNAME")
+        val usernameInput = makeField(
+            "Choose a unique username",
+            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        ).apply {
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
+            setTextColor(0xFF8FC2FF.toInt())
+            visibility = View.GONE
+        }
+        card.addView(usernameInput, LinearLayout.LayoutParams(-1, dp(56)).apply {
+            topMargin = dp(7)
+        })
+
         addFieldLabel("PASSWORD")
         val passwordRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2628,7 +2653,13 @@ class MainActivity : Activity() {
             ).apply { cornerRadius = dp(15).toFloat() }
             elevation = dp(3).toFloat()
             setOnClickListener {
-                submitAuth(emailInput.text.toString().trim(), passwordInput.text.toString(), createAccount)
+                submitAuth(
+                    emailInput.text.toString().trim(),
+                    passwordInput.text.toString(),
+                    createAccount,
+                    usernameInput.text.toString().trim(),
+                    displayNameInput.text.toString().trim()
+                )
             }
         }
         card.addView(primary, LinearLayout.LayoutParams(-1, dp(55)).apply {
@@ -2649,6 +2680,8 @@ class MainActivity : Activity() {
                 "Create your Nexora account to publish and follow creators."
             else "Sign in with the Nexora account you already use."
             primary.text = if (createAccount) "Create account" else "Sign in"
+            displayNameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
+            usernameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
             switchPrompt.text = if (createAccount) "Already a member? " else "New to Nexora? "
             switchAction.text = if (createAccount) "Sign in" else "Create account"
         }
@@ -2669,18 +2702,52 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun submitAuth(email: String, password: String, createAccount: Boolean) {
-        if (email.isBlank() || password.length < 6) {
+    private fun submitAuth(
+        email: String,
+        password: String,
+        createAccount: Boolean,
+        username: String = "",
+        displayName: String = ""
+    ) {
+        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() || password.length < 6) {
             Toast.makeText(this, "Enter a valid email and a password of at least 6 characters.", Toast.LENGTH_LONG).show()
             return
+        }
+        if (createAccount) {
+            if (!username.matches(Regex("[A-Za-z0-9_]{3,20}"))) {
+                Toast.makeText(this, "Username must be 3–20 characters: letters, numbers or underscores.", Toast.LENGTH_LONG).show()
+                return
+            }
+            if (displayName.isBlank() || displayName.length > 40) {
+                Toast.makeText(this, "Enter a display name (up to 40 characters).", Toast.LENGTH_LONG).show()
+                return
+            }
         }
         Toast.makeText(this, if (createAccount) "Creating account…" else "Signing in…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val result = if (createAccount) SupabaseClient.signUp(email, password)
                     else SupabaseClient.signIn(email, password)
-                runOnUiThread {
-                    if (!result.accessToken.isNullOrBlank()) {
+                if (!result.accessToken.isNullOrBlank()) {
+                    val signedInUserId = result.userId
+                    if (!signedInUserId.isNullOrBlank()) {
+                        if (createAccount) {
+                            SupabaseClient.updateNewCreatorIdentity(
+                                signedInUserId, result.accessToken, username, displayName
+                            )
+                        } else {
+                            val pendingUsername = authPrefs.getString("pending_username", null)
+                            val pendingDisplayName = authPrefs.getString("pending_display_name", null)
+                            if (!pendingUsername.isNullOrBlank() && !pendingDisplayName.isNullOrBlank()) {
+                                SupabaseClient.updateNewCreatorIdentity(
+                                    signedInUserId, result.accessToken, pendingUsername, pendingDisplayName
+                                )
+                                authPrefs.edit().remove("pending_username")
+                                    .remove("pending_display_name").apply()
+                            }
+                        }
+                    }
+                    runOnUiThread {
                         authPrefs.edit()
                             .putString("access_token", result.accessToken)
                             .putString("refresh_token", result.refreshToken)
@@ -2688,14 +2755,21 @@ class MainActivity : Activity() {
                             .putString("email", result.email ?: email)
                             .apply()
                         Toast.makeText(this, "Welcome to Nexora Video!", Toast.LENGTH_LONG).show()
-                        val signedInUserId = result.userId
                         if (!signedInUserId.isNullOrBlank()) openCreatorProfile(signedInUserId)
-                    } else if (createAccount) {
+                    }
+                } else if (createAccount) {
+                    authPrefs.edit()
+                        .putString("pending_username", username)
+                        .putString("pending_display_name", displayName)
+                        .apply()
+                    runOnUiThread {
                         AlertDialog.Builder(this)
                             .setTitle("Check your email")
-                            .setMessage("Your account was created. Confirm your email, then return here and sign in.")
+                            .setMessage("Your account was created. Confirm your email, then return here and sign in. Your chosen username and display name will be saved when you sign in on this device.")
                             .setPositiveButton("OK", null).show()
-                    } else {
+                    }
+                } else {
+                    runOnUiThread {
                         Toast.makeText(this, "Sign-in did not return a session. Check email confirmation in Supabase.", Toast.LENGTH_LONG).show()
                     }
                 }
