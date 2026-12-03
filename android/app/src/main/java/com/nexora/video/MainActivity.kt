@@ -25,6 +25,8 @@ import android.widget.RadioButton
 import android.widget.Toast
 import android.webkit.WebView
 import android.webkit.WebChromeClient
+import android.webkit.CookieManager
+import android.webkit.WebViewClient
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -2941,10 +2943,17 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadsImagesAutomatically = true
             webChromeClient = WebChromeClient()
-            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><iframe width="100%" height="100%" style="position:absolute;inset:0;border:0" src="https://www.youtube-nocookie.com/embed/videoseries?list=$playlistId&playsinline=1" title="YouTube playlist" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></body></html>"""
-            loadDataWithBaseURL("https://www.youtube-nocookie.com", html, "text/html", "UTF-8", null)
+            webViewClient = WebViewClient()
+            CookieManager.getInstance().apply {
+                setAcceptCookie(true)
+                setAcceptThirdPartyCookies(this@apply, true)
+            }
+            // Load the YouTube player as the top-level page. This avoids iframe
+            // sizing/origin problems that can leave the playlist visible but inert.
+            loadUrl("https://www.youtube-nocookie.com/embed/videoseries?list=$playlistId&playsinline=1&rel=0")
         }
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
