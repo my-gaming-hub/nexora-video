@@ -2436,126 +2436,162 @@ class MainActivity : Activity() {
         var createAccount = false
         var passwordVisible = false
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF070B14.toInt())
+        val page = 0xFF070B14.toInt()
+        val panel = 0xFF101A2B.toInt()
+        val fieldColor = 0xFF0B1422.toInt()
+        val muted = 0xFF9AABC2.toInt()
+        val accent = 0xFF438DFF.toInt()
+
+        fun surface(color: Int, radius: Int, stroke: Int = 0) =
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(radius).toFloat()
+                setColor(color)
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
+
+        val root = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF101F39.toInt(), page, 0xFF080D18.toInt())
+            )
         }
-        val scroll = ScrollView(this).apply { setFillViewport(true) }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(26), dp(24), dp(26), dp(28))
+            setPadding(dp(24), dp(20), dp(24), dp(30))
         }
 
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val back = TextView(this).apply {
-            text = "‹  Back to Nexora"
+            text = "‹  Back"
             textSize = 14f
-            setTextColor(0xFF9CBFFF.toInt())
-            gravity = Gravity.START
-            setPadding(0, dp(4), 0, dp(24))
+            setTextColor(0xFFB8D3FF.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(10), dp(16), dp(10))
             setOnClickListener { showFeed() }
         }
-        content.addView(back, LinearLayout.LayoutParams(-1, -2))
+        topBar.addView(back, LinearLayout.LayoutParams(0, dp(44), 1f))
+        topBar.addView(text("SECURE ACCOUNT", 10f, 0xFF7894BA.toInt(), true).apply {
+            letterSpacing = 0.13f
+            gravity = Gravity.CENTER_VERTICAL
+        })
+        content.addView(topBar, LinearLayout.LayoutParams(-1, dp(48)))
 
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(26), dp(12), dp(24))
+        }
         val brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         val mark = TextView(this).apply {
             text = "JB"
-            textSize = 18f
+            textSize = 19f
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF61B2FF.toInt(), 0xFF2456D8.toInt())
+            ).apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(15).toFloat()
-                setColor(0xFF246BDE.toInt())
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), 0xFF8AC8FF.toInt())
             }
+            elevation = dp(8).toFloat()
         }
-        brandRow.addView(mark, LinearLayout.LayoutParams(dp(48), dp(48)))
+        brandRow.addView(mark, LinearLayout.LayoutParams(dp(54), dp(54)))
         val brandWords = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(text("NEXORA", 22f, Color.WHITE, true))
-            addView(text("VIDEO  •  JB CREATION", 10f, 0xFF8FA9D0.toInt(), true))
+            setPadding(dp(13), 0, 0, 0)
+            addView(text("NEXORA", 23f, Color.WHITE, true))
+            addView(text("VIDEO  •  JB CREATION", 9f, 0xFF8EACD5.toInt(), true).apply {
+                letterSpacing = 0.15f
+            })
         }
         brandRow.addView(brandWords)
-        content.addView(brandRow, LinearLayout.LayoutParams(-2, -2))
-
-        content.addView(text("Your next video starts here.", 25f, Color.WHITE, true).apply {
+        hero.addView(brandRow)
+        hero.addView(text("Your world. Your creators.", 23f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(34), 0, dp(8))
+            setPadding(0, dp(27), 0, dp(8))
         })
-        content.addView(text("Sign in to follow creators, like videos and build your own channel.", 14f, 0xFF9AA9BF.toInt()).apply {
+        hero.addView(text("One Nexora account brings your video community together.", 13f, muted).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(4), 0, dp(4), dp(26))
+            setPadding(dp(5), 0, dp(5), 0)
         })
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2))
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(20))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(22).toFloat()
-                setColor(0xFF1F1F1F.toInt())
-                setStroke(dp(1), 0xFF383838.toInt())
-            }
+            setPadding(dp(21), dp(22), dp(21), dp(21))
+            background = surface(panel, 24, 0xFF263B59.toInt())
+            elevation = dp(8).toFloat()
         }
-        val heading = text("Welcome back", 20f, Color.WHITE, true)
+
+        val heading = text("Welcome back", 22f, Color.WHITE, true)
         card.addView(heading)
-        val subheading = text("Sign in with your Nexora account.", 13f, 0xFF9AA9BF.toInt())
-        subheading.setPadding(0, dp(5), 0, dp(22))
+        val subheading = text(
+            "Sign in with the Nexora account you already use.",
+            13f, muted
+        ).apply { setPadding(0, dp(7), 0, dp(21)) }
         card.addView(subheading)
 
-        fun addFieldLabel(label: String) {
-            card.addView(text(label, 12f, 0xFFC8D5E8.toInt(), true).apply {
-                setPadding(0, dp(4), 0, dp(8))
+        fun addFieldLabel(value: String) {
+            card.addView(text(value, 10f, 0xFFB9CBE3.toInt(), true).apply {
+                letterSpacing = 0.10f
+                setPadding(dp(1), dp(5), 0, dp(8))
             })
         }
-        fun makeField(hintText: String, type: Int): EditText {
-            return EditText(this).apply {
+
+        fun makeField(hintText: String, type: Int): EditText =
+            EditText(this).apply {
                 hint = hintText
-                setHintTextColor(0xFF888888.toInt())
+                setHintTextColor(0xFF71839D.toInt())
                 setTextColor(Color.WHITE)
                 textSize = 15f
                 inputType = type
                 setSingleLine(true)
                 setPadding(dp(15), 0, dp(15), 0)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = dp(13).toFloat()
-                    setColor(0xFF242424.toInt())
-                    setStroke(dp(1), 0xFF2A3B55.toInt())
-                }
+                background = surface(fieldColor, 14, 0xFF2A405F.toInt())
             }
-        }
 
         addFieldLabel("EMAIL ADDRESS")
         val emailInput = makeField(
-            "you@example.com",
-            android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        )
-        card.addView(emailInput, LinearLayout.LayoutParams(-1, dp(54)))
+            "name@example.com",
+            android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        ).apply {
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
+        }
+        card.addView(emailInput, LinearLayout.LayoutParams(-1, dp(56)))
 
         addFieldLabel("PASSWORD")
         val passwordRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(13).toFloat()
-                setColor(0xFF242424.toInt())
-                setStroke(dp(1), 0xFF2A3B55.toInt())
-            }
+            background = surface(fieldColor, 14, 0xFF2A405F.toInt())
         }
         val passwordInput = EditText(this).apply {
             hint = "Enter your password"
-            setHintTextColor(0xFF888888.toInt())
+            setHintTextColor(0xFF71839D.toInt())
             setTextColor(Color.WHITE)
             textSize = 15f
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             setSingleLine(true)
             setPadding(dp(15), 0, dp(6), 0)
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
@@ -2563,11 +2599,11 @@ class MainActivity : Activity() {
         passwordRow.addView(passwordInput, LinearLayout.LayoutParams(0, -1, 1f))
         val eye = TextView(this).apply {
             text = "SHOW"
-            textSize = 11f
+            textSize = 10f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF3EA6FF.toInt())
+            setTextColor(0xFF78B6FF.toInt())
             gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(14), 0)
+            setPadding(dp(12), 0, dp(15), 0)
             setOnClickListener {
                 passwordVisible = !passwordVisible
                 passwordInput.transformationMethod = if (passwordVisible)
@@ -2578,7 +2614,7 @@ class MainActivity : Activity() {
             }
         }
         passwordRow.addView(eye, LinearLayout.LayoutParams(-2, -1))
-        card.addView(passwordRow, LinearLayout.LayoutParams(-1, dp(54)))
+        card.addView(passwordRow, LinearLayout.LayoutParams(-1, dp(56)))
 
         val primary = TextView(this).apply {
             text = "Sign in"
@@ -2586,30 +2622,34 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(14).toFloat()
-                setColor(0xFF2878F0.toInt())
-            }
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFF398DFF.toInt(), 0xFF245DDA.toInt())
+            ).apply { cornerRadius = dp(15).toFloat() }
+            elevation = dp(3).toFloat()
             setOnClickListener {
                 submitAuth(emailInput.text.toString().trim(), passwordInput.text.toString(), createAccount)
             }
         }
-        card.addView(primary, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(22) })
+        card.addView(primary, LinearLayout.LayoutParams(-1, dp(55)).apply {
+            topMargin = dp(22)
+        })
 
         val switchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, dp(2))
+            setPadding(0, dp(20), 0, dp(2))
         }
-        val switchPrompt = text("New to Nexora? ", 13f, 0xFF9AA9BF.toInt())
-        val switchAction = text("Create account", 13f, 0xFF3EA6FF.toInt(), true)
+        val switchPrompt = text("New to Nexora? ", 13f, muted)
+        val switchAction = text("Create account", 13f, 0xFF78B6FF.toInt(), true)
         switchAction.setOnClickListener {
             createAccount = !createAccount
             heading.text = if (createAccount) "Create your account" else "Welcome back"
-            subheading.text = if (createAccount) "Join Nexora and start building your channel." else "Sign in with your Nexora account."
+            subheading.text = if (createAccount)
+                "Create your Nexora account to publish and follow creators."
+            else "Sign in with the Nexora account you already use."
             primary.text = if (createAccount) "Create account" else "Sign in"
-            switchPrompt.text = if (createAccount) "Already have an account? " else "New to Nexora? "
+            switchPrompt.text = if (createAccount) "Already a member? " else "New to Nexora? "
             switchAction.text = if (createAccount) "Sign in" else "Create account"
         }
         switchRow.addView(switchPrompt)
@@ -2617,12 +2657,15 @@ class MainActivity : Activity() {
         card.addView(switchRow)
 
         content.addView(card, LinearLayout.LayoutParams(-1, -2))
-        content.addView(text("One account. Your videos, your creators, your community.", 12f, 0xFF647894.toInt()).apply {
+        content.addView(text(
+            "Your existing Nexora / JIKZO account works here. No second account needed.",
+            12f, 0xFF8297B5.toInt()
+        ).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(24), dp(12), 0)
+            setPadding(dp(12), dp(20), dp(12), 0)
         })
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 
