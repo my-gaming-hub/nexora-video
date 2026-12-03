@@ -310,6 +310,16 @@ object SupabaseClient {
         restRequest("/rest/v1/nexora_video_profiles?id=eq.$userId", "PATCH", accessToken, body, "return=minimal")
     }
 
+    fun updateNewCreatorIdentity(userId: String, accessToken: String, username: String, displayName: String) {
+        val body = JSONObject()
+            .put("username", username)
+            .put("display_name", displayName)
+        restRequest(
+            "/rest/v1/nexora_video_profiles?id=eq.$userId",
+            "PATCH", accessToken, body, "return=minimal"
+        )
+    }
+
     fun updateCreatorProfile(userId: String, accessToken: String, username: String, displayName: String, bio: String) {
         val body = JSONObject().put("username", username).put("display_name", displayName).put("bio", bio)
         restRequest(
