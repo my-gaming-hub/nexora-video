@@ -2313,11 +2313,18 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val page = 0xFF0F0F0F.toInt()
-        val panel = 0xFF1F1F1F.toInt()
-        val muted = 0xFFAAAAAA.toInt()
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val muted = 0xFF9AA9BC.toInt()
+        val accent = 0xFF438DFF.toInt()
         window.statusBarColor = page
         window.navigationBarColor = page
+        fun surface(fill: Int, radius: Int, stroke: Int = 0) =
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(radius).toFloat()
+                setColor(fill)
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(page)
@@ -2325,93 +2332,101 @@ class MainActivity : Activity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(18), dp(12))
-            setBackgroundColor(page)
+            setPadding(dp(17), dp(12), dp(18), dp(13))
         }
-        val back = TextView(this).apply {
+        toolbar.addView(TextView(this).apply {
             text = "‹"
             textSize = 30f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(panel)
-            }
+            background = surface(panel, 15, 0xFF293B55.toInt())
             setOnClickListener { showFeed() }
-        }
-        toolbar.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
-        val toolbarTitle = LinearLayout(this).apply {
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("NEXORA VIDEO", 10f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.12f })
-            addView(text("Settings", 20f, Color.WHITE, true))
+            addView(text("PREFERENCES", 9f, 0xFF78AFFF.toInt(), true).apply { letterSpacing = 0.18f })
+            addView(text("Settings", 23f, Color.WHITE, true))
         }
-        toolbar.addView(toolbarTitle)
+        toolbar.addView(heading)
         root.addView(toolbar)
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(page)
-            clipToPadding = false
-        }
+
+        val scroll = ScrollView(this).apply { clipToPadding = false }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(28))
+            setPadding(dp(17), dp(5), dp(17), dp(30))
         }
-        content.addView(text("Personalize playback, data use and your account.", 13f, muted).apply {
-            setPadding(0, 0, 0, dp(18))
-        })
-
-        fun section(title: String, description: String? = null) {
-            content.addView(text(title.uppercase(), 11f, 0xFF3EA6FF.toInt(), true).apply {
-                letterSpacing = 0.1f
-                setPadding(0, dp(15), 0, dp(7))
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF19345A.toInt(), 0xFF121B2A.toInt())
+            ).apply {
+                cornerRadius = dp(23).toFloat()
+                setStroke(dp(1), 0xFF315681.toInt())
+            }
+            setPadding(dp(19), dp(19), dp(19), dp(19))
+            addView(text("MAKE NEXORA YOURS", 10f, 0xFF9CC6FF.toInt(), true).apply {
+                letterSpacing = 0.14f
             })
-            if (!description.isNullOrBlank()) content.addView(text(description, 12f, muted).apply {
-                setPadding(0, 0, 0, dp(7))
+            addView(text("Your viewing, your way.", 20f, Color.WHITE, true).apply {
+                setPadding(0, dp(7), 0, dp(5))
+            })
+            addView(text("Control playback, data usage and your account from one place.",
+                12f, 0xFFC2D1E4.toInt()))
+        }
+        content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(17) })
+
+        fun section(title: String, subtitle: String? = null) {
+            content.addView(text(title, 16f, Color.WHITE, true).apply {
+                setPadding(dp(2), dp(13), 0, dp(5))
+            })
+            if (!subtitle.isNullOrBlank()) content.addView(text(subtitle, 12f, muted).apply {
+                setPadding(dp(2), 0, 0, dp(10))
             })
         }
         fun settingRow(title: String, subtitle: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(15).toFloat()
-                    setColor(panel)
-                    setStroke(dp(1), 0xFF383838.toInt())
-                }
-                setPadding(dp(14), dp(10), dp(12), dp(10))
+                background = surface(panel, 17, 0xFF26384F.toInt())
+                setPadding(dp(15), dp(13), dp(12), dp(13))
             }
             val labels = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(text(title, 14f, Color.WHITE, true))
-                addView(text(subtitle, 11f, muted))
+                addView(text(subtitle, 11f, muted).apply { setPadding(0, dp(4), 0, 0) })
             }
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            val toggle = android.widget.Switch(this).apply {
+            row.addView(android.widget.Switch(this).apply {
                 isChecked = checked
                 setOnCheckedChangeListener { _, value -> onChanged(value) }
-            }
-            row.addView(toggle)
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            })
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
         }
 
-        section("Playback", "These options are saved on this device.")
-        settingRow("Autoplay videos", "Continue to the next video when one ends.", autoplay) {
+        section("Playback", "Choose how videos behave on this device.")
+        settingRow("Autoplay videos", "Continue to the next video automatically.", autoplay) {
             autoplay = it
             prefs.edit().putBoolean("autoplay", it).apply()
             if (it && ::player.isInitialized) player.play() else if (::player.isInitialized) player.pause()
         }
-        settingRow("Loop current video", "Repeat the current video automatically.", loopVideo) {
+        settingRow("Loop current video", "Repeat the video when it finishes.", loopVideo) {
             loopVideo = it
             prefs.edit().putBoolean("loop_video", it).apply()
             applyPlaybackPreferences()
         }
-        settingRow("Data saver", "Limit video playback resolution to 480p when supported.", dataSaver) {
+        settingRow("Data saver", "Limit playback quality to 480p when supported.", dataSaver) {
             dataSaver = it
             prefs.edit().putBoolean("data_saver", it).apply()
             applyPlaybackPreferences()
         }
 
-        section("Anime discovery", "Prepare Nexora's official anime catalogue. Your API key stays on this device.")
-        val animeKeyButton = channelButton(if (prefs.getString("youtube_api_key", null).isNullOrBlank()) "Connect YouTube catalogue  ›" else "YouTube catalogue key saved  ·  Edit")
+        section("Discover", "Connect your own catalogue source.")
+        val apiKeySaved = !prefs.getString("youtube_api_key", null).isNullOrBlank()
+        val animeKeyButton = channelButton(if (apiKeySaved) "✓  YouTube catalogue connected  ·  Edit" else "＋  Connect YouTube catalogue")
+        animeKeyButton.background = surface(panel, 16, 0xFF304A6B.toInt())
+        animeKeyButton.setTextColor(0xFFE8F1FF.toInt())
         animeKeyButton.setOnClickListener {
             val keyInput = EditText(this).apply {
                 hint = "Paste YouTube Data API key"
@@ -2423,7 +2438,7 @@ class MainActivity : Activity() {
             }
             AlertDialog.Builder(this)
                 .setTitle("YouTube Data API")
-                .setMessage("Use a key from your own Google Cloud project with YouTube Data API v3 enabled. Restrict the key to the YouTube Data API in Google Cloud.")
+                .setMessage("Use a key from your own Google Cloud project with YouTube Data API v3 enabled. Restrict the key to the YouTube Data API.")
                 .setView(keyInput)
                 .setPositiveButton("Save on this device") { _, _ ->
                     val key = keyInput.text.toString().trim()
@@ -2444,28 +2459,26 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
-        content.addView(animeKeyButton, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(animeKeyButton, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
 
-        section("Account")
+        section("Account", "Manage your Nexora identity.")
         val account = channelButton("Manage account  ›").apply {
+            background = surface(panel, 16, 0xFF26384F.toInt())
             setOnClickListener { showAccountDialog() }
         }
-        content.addView(account, LinearLayout.LayoutParams(-1, dp(48)))
+        content.addView(account, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
 
-        section("About")
+        section("About Nexora")
         val about = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(15).toFloat()
-                setColor(panel)
-                setStroke(dp(1), 0xFF383838.toInt())
-            }
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            addView(text("Nexora Video", 14f, Color.WHITE, true))
-            addView(text("JB Creation  ·  Your world. Your creators.", 12f, muted))
-            addView(text("Only videos published by creators appear in the feed.", 11f, muted).apply {
-                setPadding(0, dp(7), 0, 0)
+            background = surface(panel, 18, 0xFF26384F.toInt())
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            addView(text("Nexora Video", 16f, Color.WHITE, true))
+            addView(text("JB Creation  ·  Your world. Your creators.", 12f, 0xFF9FC5F8.toInt()).apply {
+                setPadding(0, dp(4), 0, dp(8))
             })
+            addView(text("Only videos published by creators appear in your feed. No demo clips are mixed in.",
+                11f, muted))
         }
         content.addView(about, LinearLayout.LayoutParams(-1, -2))
         scroll.addView(content)
