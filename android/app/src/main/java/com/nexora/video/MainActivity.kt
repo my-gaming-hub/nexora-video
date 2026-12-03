@@ -187,6 +187,42 @@ class MainActivity : Activity() {
 
     // Load a stored poster first. Older posts without a stored thumbnail get
     // a real frame extracted from the public video URL instead of a blank logo.
+    private fun showProfilePictureViewer(url: String) {
+        val dialog = Dialog(this)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        val picture = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Profile picture"
+            isClickable = false
+        }
+        root.addView(picture, FrameLayout.LayoutParams(-1, -1))
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xAA172235.toInt())
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke(dp(1), 0xFF526783.toInt())
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+        root.addView(close, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(24)
+            marginEnd = dp(20)
+        })
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setLayout(-1, -1)
+        loadCreatorAvatar(url, picture)
+    }
+
     private fun loadCreatorAvatar(url: String?, image: ImageView, fallback: View? = null) {
         if (url.isNullOrBlank() || !url.startsWith("https://")) {
             image.visibility = View.GONE
@@ -1853,7 +1889,15 @@ class MainActivity : Activity() {
         avatarFrame.addView(avatarFallback, FrameLayout.LayoutParams(-1, -1))
         val avatarImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
-        loadCreatorAvatar(profile.optString("avatar_url"), avatarImage, avatarFallback)
+        val avatarUrl = profile.optString("avatar_url")
+        loadCreatorAvatar(avatarUrl, avatarImage, avatarFallback)
+        avatarFrame.isClickable = true
+        avatarFrame.isFocusable = true
+        avatarFrame.contentDescription = "View profile picture"
+        avatarFrame.setOnClickListener {
+            if (avatarUrl.isNotBlank()) showProfilePictureViewer(avatarUrl)
+            else Toast.makeText(this, "No profile picture uploaded yet.", Toast.LENGTH_SHORT).show()
+        }
         identity.addView(avatarFrame, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
