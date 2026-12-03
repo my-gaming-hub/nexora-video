@@ -520,16 +520,16 @@ class MainActivity : Activity() {
         if (index !in videos.indices) return
         if (preShortsVideos == null) { showStandardWatchScreen(index); return }
         watchingVideo = true
-        window.statusBarColor = 0xFF0F0F0F.toInt()
-        window.navigationBarColor = 0xFF0F0F0F.toInt()
+        window.statusBarColor = 0xFF050811.toInt()
+        window.navigationBarColor = 0xFF050811.toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0F0F0F.toInt())
+            setBackgroundColor(0xFF050811.toInt())
         }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackgroundColor(0xFF0F0F0F.toInt())
+            setBackgroundColor(0xFF080D17.toInt())
         }
         val back = TextView(this).apply {
             text = "‹"
@@ -538,15 +538,16 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(0xFF303030.toInt())
+                setColor(0xFF18263B.toInt())
+                setStroke(dp(1), 0xFF304B70.toInt())
             }
             setOnClickListener { player.pause(); showFeed() }
         }
         toolbar.addView(back, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(13) })
         val playerBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("NEXORA VIDEO", 15f, Color.WHITE, true).apply { letterSpacing = 0.08f })
-            addView(text("JB CREATION", 9f, 0xFFAAAAAA.toInt(), true).apply { letterSpacing = 0.14f })
+            addView(text("Shorts", 20f, Color.WHITE, true))
+            addView(text("QUICK WATCH", 9f, 0xFF78AFFF.toInt(), true).apply { letterSpacing = 0.16f })
         }
         toolbar.addView(playerBrand, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(text(
