@@ -225,8 +225,8 @@ class MainActivity : Activity() {
         header.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("NEXORA", 21f, Color.WHITE, true).apply { letterSpacing = 0.05f })
-            addView(text("VIDEO  ·  JB CREATION  ·  v1.1.0", 9f, 0xFF9AA0A6.toInt(), true).apply { letterSpacing = 0.08f })
+            addView(text("Nexora", 22f, Color.WHITE, true).apply { letterSpacing = 0.01f })
+            addView(text("Your world. Your creators.", 10f, 0xFFAAAAAA.toInt()))
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val search = TextView(this).apply {
@@ -253,8 +253,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(5), dp(18), dp(10))
-            addView(text("Explore", 21f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(text("VIDEOS FROM CREATORS", 9f, muted, true).apply { letterSpacing = 0.06f })
+            addView(text("Home", 20f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         }
         root.addView(sectionTitle)
 
@@ -1562,8 +1561,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(13) })
         val profileBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(text("CREATOR CHANNEL", 14f, Color.WHITE, true).apply { letterSpacing = 0.08f })
-            addView(text("NEXORA VIDEO  ·  JB CREATION", 9f, 0xFFAAAAAA.toInt(), true))
+            addView(text("Channel", 18f, Color.WHITE, true))
+            addView(text("NEXORA VIDEO", 10f, 0xFFAAAAAA.toInt(), true))
         }
         toolbar.addView(profileBrand, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(text("⋮", 23f, 0xFFCCCCCC.toInt()))
@@ -2366,11 +2365,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(28))
         }
-        content.addView(text("NEXORA VIDEO", 11f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
-        content.addView(text("Settings", 27f, Color.WHITE, true).apply {
-            setPadding(0, dp(3), 0, dp(4))
-        })
-        content.addView(text("Make your viewing experience feel right.", 13f, muted).apply {
+        content.addView(text("Personalize playback, data use and your account.", 13f, muted).apply {
             setPadding(0, 0, 0, dp(18))
         })
 
