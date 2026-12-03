@@ -186,6 +186,35 @@ class MainActivity : Activity() {
 
     // Load a stored poster first. Older posts without a stored thumbnail get
     // a real frame extracted from the public video URL instead of a blank logo.
+    private fun loadCreatorAvatar(url: String?, image: ImageView, fallback: View? = null) {
+        if (url.isNullOrBlank() || !url.startsWith("https://")) {
+            image.visibility = View.GONE
+            return
+        }
+        image.visibility = View.VISIBLE
+        val expected = url
+        image.tag = expected
+        Thread {
+            try {
+                val connection = java.net.URL(expected).openConnection().apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                }
+                val bitmap = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                if (bitmap != null) runOnUiThread {
+                    if (image.tag == expected) {
+                        image.setImageBitmap(bitmap)
+                        fallback?.visibility = View.GONE
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (image.tag == expected) image.visibility = View.GONE
+                }
+            }
+        }.start()
+    }
+
     private fun bindVideoPoster(post: VideoPost, target: ImageView, fallback: View? = null) {
         val key = post.postId ?: post.videoUrl
         target.tag = key
@@ -1804,14 +1833,19 @@ class MainActivity : Activity() {
             setPadding(dp(17), dp(18), dp(17), dp(18))
         }
         val identity = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        identity.addView(TextView(this).apply {
+        val avatarFrame = FrameLayout(this).apply {
+            background = profilePanel(0xFF2858B5.toInt(), 50, 0xFFB6D8FF.toInt())
+            clipToOutline = true
+        }
+        val avatarFallback = TextView(this).apply {
             text = displayName.take(1).uppercase(); textSize = 27f; setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF5BA6FF.toInt(), 0xFF2858B5.toInt())
-            ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(dp(2), 0xFFB6D8FF.toInt()) }
-        }, LinearLayout.LayoutParams(dp(76), dp(76)))
+        }
+        avatarFrame.addView(avatarFallback, FrameLayout.LayoutParams(-1, -1))
+        val avatarImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        avatarFrame.addView(avatarImage, FrameLayout.LayoutParams(-1, -1))
+        loadCreatorAvatar(profile.optString("avatar_url"), avatarImage, avatarFallback)
+        identity.addView(avatarFrame, LinearLayout.LayoutParams(dp(76), dp(76)))
         val names = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(16, 0, 0, 0)
             val displayNameRow = LinearLayout(this@MainActivity).apply {
