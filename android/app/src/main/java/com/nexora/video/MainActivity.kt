@@ -386,6 +386,8 @@ class MainActivity : Activity() {
             }
         header.addView(headerAction("⌕") { showSearch() },
             LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(9) })
+        header.addView(headerAction("🔔") { showNotifications() },
+            LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(9) })
         header.addView(headerAction("⚙") { showSettings() },
             LinearLayout.LayoutParams(dp(43), dp(43)))
         root.addView(header)
@@ -678,6 +680,178 @@ class MainActivity : Activity() {
         navWrap.addView(nav)
         root.addView(navWrap)
         setContentView(root)
+    }
+
+    private fun showNotifications() {
+        isHomeFeed = false
+        watchingVideo = false
+        if (::player.isInitialized) player.pause()
+
+        val userId = authPrefs.getString("user_id", null)
+        val token = authPrefs.getString("access_token", null)
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val muted = 0xFF9AA9BC.toInt()
+        val accent = 0xFF438DFF.toInt()
+        window.statusBarColor = page
+        window.navigationBarColor = page
+
+        fun surface(fill: Int, radius: Int, stroke: Int = 0) =
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(radius).toFloat()
+                setColor(fill)
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(null, Typeface.BOLD)
+            }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(page)
+        }
+        val toolbar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+        }
+        toolbar.addView(label("‹", 32f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            background = surface(panel, 14, 0xFF263B59.toInt())
+            setOnClickListener { showFeed() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(13) })
+        toolbar.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("Notifications", 21f, Color.WHITE, true))
+            addView(label("New uploads from creators you follow", 11f, muted).apply { setPadding(0, dp(3), 0, 0) })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(label("↻", 23f, 0xFF8DBBFF.toInt()).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(4), dp(6))
+            setOnClickListener { showNotifications() }
+        })
+        root.addView(toolbar)
+
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = surface(0xFF14243A.toInt(), 18, 0xFF29466C.toInt())
+            setPadding(dp(17), dp(15), dp(17), dp(15))
+        }
+        summary.addView(label("YOUR ACTIVITY", 10f, 0xFF80B5FF.toInt(), true).apply { letterSpacing = 0.12f })
+        val countLabel = label("Loading notifications…", 15f, Color.WHITE, true).apply { setPadding(0, dp(7), 0, 0) }
+        summary.addView(countLabel)
+        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(dp(16), dp(3), dp(16), dp(15))
+        })
+
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, dp(16), dp(24))
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+
+        if (userId.isNullOrBlank() || token.isNullOrBlank()) {
+            countLabel.text = "Sign in to see notifications"
+            list.addView(label("Updates from creators you follow will appear here.", 14f, muted).apply {
+                setPadding(dp(8), dp(20), dp(8), dp(20))
+            })
+            list.addView(TextView(this).apply {
+                text = "SIGN IN"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = surface(accent, 14)
+                setPadding(dp(20), dp(13), dp(20), dp(13))
+                setOnClickListener { showAccountDialog() }
+            })
+            return
+        }
+
+        list.addView(label("RECENT ACTIVITY", 10f, muted, true).apply {
+            letterSpacing = 0.12f
+            setPadding(dp(2), 0, 0, dp(11))
+        })
+        list.addView(label("Fetching your notifications…", 13f, muted))
+        Thread {
+            try {
+                val rows = SupabaseClient.fetchNotifications(userId, token)
+                val profiles = SupabaseClient.fetchCreatorProfiles(token)
+                val names = mutableMapOf<String, String>()
+                for (i in 0 until profiles.length()) {
+                    val profile = profiles.getJSONObject(i)
+                    names[profile.optString("id")] = profile.optString("display_name")
+                        .ifBlank { profile.optString("username").ifBlank { "Nexora creator" } }
+                }
+                val unread = (0 until rows.length()).count { rows.getJSONObject(it).isNull("read_at") }
+                runOnUiThread {
+                    countLabel.text = if (unread == 1) "1 unread notification" else "$unread unread notifications"
+                    list.removeAllViews()
+                    list.addView(label("RECENT ACTIVITY", 10f, muted, true).apply {
+                        letterSpacing = 0.12f
+                        setPadding(dp(2), 0, 0, dp(11))
+                    })
+                    if (rows.length() == 0) {
+                        list.addView(label("You're all caught up", 18f, Color.WHITE, true).apply {
+                            setPadding(dp(4), dp(24), dp(4), dp(7))
+                        })
+                        list.addView(label("When a creator you follow publishes a new public video, it will show up here.", 13f, muted))
+                    } else {
+                        for (i in 0 until rows.length()) {
+                            val row = rows.getJSONObject(i)
+                            val creatorId = row.optString("creator_id")
+                            val notificationId = row.optString("id")
+                            val read = !row.isNull("read_at")
+                            val creatorName = names[creatorId] ?: "A creator you follow"
+                            val item = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                background = surface(if (read) panel else 0xFF172A43.toInt(), 16,
+                                    if (read) 0xFF24364D.toInt() else 0xFF315D91.toInt())
+                                setPadding(dp(15), dp(13), dp(15), dp(13))
+                                isClickable = true
+                                isFocusable = true
+                                setOnClickListener {
+                                    Thread {
+                                        try { if (!read) SupabaseClient.markNotificationRead(notificationId, token) } catch (_: Exception) { }
+                                        runOnUiThread { openCreatorProfile(creatorId) }
+                                    }.start()
+                                }
+                            }
+                            item.addView(label(if (read) creatorName else "●  $creatorName", 14f, if (read) Color.WHITE else 0xFF8DBBFF.toInt(), true))
+                            item.addView(label("Uploaded: " + row.optString("video_title", "New video"), 13f, Color.WHITE).apply {
+                                setPadding(0, dp(6), 0, dp(4))
+                            })
+                            item.addView(label("Tap to visit channel", 11f, muted))
+                            list.addView(item, LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = dp(9)
+                            })
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    countLabel.text = "Couldn't load notifications"
+                    list.removeAllViews()
+                    list.addView(label(e.message ?: "Please check your connection and try again.", 13f, muted).apply {
+                        setPadding(dp(4), dp(15), dp(4), dp(12))
+                    })
+                    list.addView(TextView(this).apply {
+                        text = "RETRY"
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.WHITE)
+                        background = surface(accent, 12)
+                        setPadding(dp(20), dp(12), dp(20), dp(12))
+                        setOnClickListener { showNotifications() }
+                    })
+                }
+            }
+        }.start()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
