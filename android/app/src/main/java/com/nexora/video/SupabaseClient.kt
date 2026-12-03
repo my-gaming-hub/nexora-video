@@ -254,6 +254,22 @@ object SupabaseClient {
         ))
     }
 
+    fun fetchNotifications(userId: String, accessToken: String): org.json.JSONArray {
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_notifications?select=id,creator_id,post_id,video_title,created_at,read_at&recipient_id=eq.$userId&order=created_at.desc&limit=100",
+            "GET", accessToken
+        ))
+    }
+
+    fun markNotificationRead(notificationId: String, accessToken: String) {
+        val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+            .format(java.util.Date())
+        restRequest(
+            "/rest/v1/nexora_video_notifications?id=eq.$notificationId",
+            "PATCH", accessToken, JSONObject().put("read_at", timestamp), "return=minimal"
+        )
+    }
+
     fun fetchFollowingCreatorIds(userId: String, accessToken: String): Set<String> {
         val rows = org.json.JSONArray(restRequest(
             "/rest/v1/nexora_video_subscriptions?select=creator_id&subscriber_id=eq.$userId",
