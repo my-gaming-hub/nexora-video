@@ -278,6 +278,38 @@ object SupabaseClient {
         }
     }
 
+    fun uploadCreatorImage(resolver: android.content.ContentResolver, uri: Uri, userId: String, accessToken: String, kind: String): String {
+        val mime = resolver.getType(uri) ?: "image/jpeg"
+        require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image." }
+        val path = "$userId/${kind}_${UUID.randomUUID()}." + when (mime) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+        val connection = (URL("$PROJECT_URL/storage/v1/object/nexora-video/$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 15000; readTimeout = 60000; doOutput = true
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", mime)
+            setRequestProperty("x-upsert", "false")
+        }
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IllegalStateException("Cannot read selected image.")
+            input.use { source -> connection.outputStream.use { target -> source.copyTo(target) } }
+            val status = connection.responseCode
+            val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) throw IllegalStateException("Image upload failed ($status): $raw")
+        } finally { connection.disconnect() }
+        return "$PROJECT_URL/storage/v1/object/public/nexora-video/$path"
+    }
+
+    fun updateCreatorImages(userId: String, accessToken: String, avatarUrl: String? = null, coverUrl: String? = null) {
+        val body = JSONObject()
+        if (!avatarUrl.isNullOrBlank()) body.put("avatar_url", avatarUrl)
+        if (!coverUrl.isNullOrBlank()) body.put("cover_url", coverUrl)
+        restRequest("/rest/v1/nexora_video_profiles?id=eq.$userId", "PATCH", accessToken, body, "return=minimal")
+    }
+
     fun updateCreatorProfile(userId: String, accessToken: String, username: String, displayName: String, bio: String) {
         val body = JSONObject().put("username", username).put("display_name", displayName).put("bio", bio)
         restRequest(
