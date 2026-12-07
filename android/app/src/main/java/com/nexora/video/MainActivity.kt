@@ -942,6 +942,54 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val like = action(if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like"); like.setOnClickListener { togglePostLike(index); like.text = if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like" }; actions.addView(like, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
         val comments = action("▤  Comments"); comments.setOnClickListener { openComments(index) }; actions.addView(comments, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
+        val applause = action("👏  Applaud")
+        val applauseToken = authPrefs.getString("access_token", null)
+        val applauseUser = authPrefs.getString("user_id", null)
+        if (!post.postId.isNullOrBlank() && !applauseToken.isNullOrBlank() && !applauseUser.isNullOrBlank()) {
+            if (applauseUser == post.creatorId) {
+                applause.text = "👏  Your video"
+                applause.isEnabled = false
+            } else {
+                Thread {
+                    try {
+                        if (SupabaseClient.hasApplaudedVideo(post.postId, applauseUser, applauseToken)) {
+                            runOnUiThread { applause.text = "👏  Applauded"; applause.isEnabled = false }
+                        }
+                    } catch (_: Exception) { }
+                }.start()
+            }
+        }
+        applause.setOnClickListener {
+            val token = authPrefs.getString("access_token", null)
+            val user = authPrefs.getString("user_id", null)
+            if (token.isNullOrBlank() || user.isNullOrBlank()) {
+                AlertDialog.Builder(this).setTitle("Sign in to applaud")
+                    .setMessage("Applause helps creators qualify for the JIKZO Creator Partner Program.")
+                    .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
+                    .setNegativeButton("Cancel", null).show()
+            } else if (post.postId.isNullOrBlank() || post.creatorId.isNullOrBlank()) {
+                Toast.makeText(this, "Applause is available on published JIKZO videos.", Toast.LENGTH_SHORT).show()
+            } else if (user == post.creatorId) {
+                Toast.makeText(this, "You cannot applaud your own video.", Toast.LENGTH_SHORT).show()
+            } else {
+                applause.isEnabled = false
+                Thread {
+                    try {
+                        SupabaseClient.applaudVideo(post.postId, post.creatorId, user, token)
+                        runOnUiThread {
+                            applause.text = "👏  Applauded"
+                            Toast.makeText(this, "Applause sent to the creator!", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            applause.isEnabled = true
+                            Toast.makeText(this, "Couldn't applaud: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+        }
+        actions.addView(applause, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
         val share = action("↗  Share"); share.setOnClickListener { val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, post.title + "\n" + post.videoUrl) }; startActivity(Intent.createChooser(send, "Share video")) }; actions.addView(share, LinearLayout.LayoutParams(0, dp(42), 1f)); details.addView(actions); content.addView(details)
         val description = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = surface(panel, 16); setPadding(dp(14), dp(12), dp(14), dp(12)); addView(text("Description", 14f, Color.WHITE, true)); addView(text(if (post.description.isBlank()) "No description provided." else post.description, 13f, 0xFFD0D0D0.toInt())) }
         content.addView(description, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(4), dp(16), dp(18)) }); content.addView(text("Up next", 18f, Color.WHITE, true).apply { setPadding(dp(16), dp(4), dp(16), dp(10)) })
