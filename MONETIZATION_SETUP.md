@@ -1,6 +1,6 @@
-# Nexora Video monetization rollout
+# JIKZO Video monetization rollout
 
-This branch adds the secure Supabase data foundation for monetization. It intentionally does not claim that Nexora is earning yet.
+This branch adds the secure Supabase data foundation for monetization. It intentionally does not claim that JIKZO is earning yet.
 
 ## What's included
 - Admin allow-list protected by row-level security.
