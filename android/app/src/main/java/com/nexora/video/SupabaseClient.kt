@@ -431,6 +431,31 @@ object SupabaseClient {
         ).trim().removeSurrounding("\"")
     }
 
+    fun isMonetizationAdmin(accessToken: String): Boolean {
+        return restRequest(
+            "/rest/v1/rpc/nexora_video_is_monetization_admin",
+            "POST", accessToken, JSONObject()
+        ).trim().equals("true", true)
+    }
+
+    fun fetchPendingCreatorApplications(accessToken: String): org.json.JSONArray {
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_creator_monetization_applications?select=id,creator_id,qualification_route,submitted_at,status&status=eq.pending&order=submitted_at.asc",
+            "GET", accessToken
+        ))
+    }
+
+    fun reviewCreatorApplication(applicationId: String, decision: String, note: String, accessToken: String) {
+        restRequest(
+            "/rest/v1/rpc/nexora_video_review_creator_application",
+            "POST", accessToken,
+            JSONObject()
+                .put("p_application_id", applicationId)
+                .put("p_decision", decision)
+                .put("p_admin_note", note)
+        )
+    }
+
     fun fetchMyCreatorApplication(accessToken: String): JSONObject? {
         val rows = org.json.JSONArray(restRequest(
             "/rest/v1/nexora_video_creator_monetization_applications?select=id,status,qualification_route,submitted_at,reviewed_at,admin_note&order=submitted_at.desc&limit=1",
