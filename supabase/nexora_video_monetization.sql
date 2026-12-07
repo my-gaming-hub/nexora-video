@@ -27,6 +27,13 @@ create policy "Admins can read their own admin grant"
   on public.nexora_video_monetization_admins for select to authenticated
   using (user_id = auth.uid());
 
+
+-- Allow the explicitly allow-listed monetization admin to inspect aggregate view analytics.
+drop policy if exists "Monetization admins can inspect all video views" on public.nexora_video_views;
+create policy "Monetization admins can inspect all video views"
+  on public.nexora_video_views for select to authenticated
+  using (public.nexora_video_is_monetization_admin());
+
 create table if not exists public.nexora_video_ad_events (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users(id) on delete set null,
