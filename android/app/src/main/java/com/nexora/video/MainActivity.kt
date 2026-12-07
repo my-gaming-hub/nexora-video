@@ -2467,6 +2467,12 @@ class MainActivity : Activity() {
             actions.addView(follow, LinearLayout.LayoutParams(-1, 48))
         }
         content.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        if (isOwner) {
+            val rewards = channelButton("✦  Creator monetization & rewards")
+            rewards.background = profilePanel(0xFF163B68.toInt(), 15, 0xFF3E83D5.toInt())
+            rewards.setOnClickListener { showCreatorMonetization(creatorId, displayName, username) }
+            content.addView(rewards, LinearLayout.LayoutParams(-1, dp(49)).apply { bottomMargin = dp(12) })
+        }
         val community = channelButton("♧  Community updates")
         community.background = profilePanel(panelColor, 15, 0xFF383838.toInt())
         community.setTextColor(0xFFE5E5E5.toInt())
