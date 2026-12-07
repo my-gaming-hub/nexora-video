@@ -172,3 +172,34 @@ begin
 end;
 $$;
 grant execute on function public.nexora_video_apply_for_creator_monetization() to authenticated;
+
+-- Only allow-listed monetization admins can make review decisions.
+create or replace function public.nexora_video_review_creator_application(
+  p_application_id uuid,
+  p_decision text,
+  p_admin_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.nexora_video_is_monetization_admin() then
+    raise exception 'Only a JIKZO monetization admin can review applications.';
+  end if;
+  if p_decision not in ('approved', 'rejected', 'suspended') then
+    raise exception 'Invalid creator application decision.';
+  end if;
+  update public.nexora_video_creator_monetization_applications
+  set status = p_decision,
+      reviewed_at = now(),
+      reviewed_by = auth.uid(),
+      admin_note = nullif(trim(p_admin_note), '')
+  where id = p_application_id;
+  if not found then
+    raise exception 'Creator application not found.';
+  end if;
+end;
+$$;
+grant execute on function public.nexora_video_review_creator_application(uuid, text, text) to authenticated;
