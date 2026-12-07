@@ -74,7 +74,7 @@ class MainActivity : Activity() {
     private var dataSaver = false
     private val posterCache = linkedMapOf<String, Bitmap>()
 
-    // Only creator-uploaded, published Nexora posts belong in the feed.
+    // Only creator-uploaded, published JIKZO posts belong in the feed.
     // No demo clips or external sample videos are bundled.
     private var videos: List<VideoPost> = emptyList()
 
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
             elevation = dp(12).toFloat()
         }
         content.addView(logo, LinearLayout.LayoutParams(dp(112), dp(112)).apply { bottomMargin = dp(25) })
-        content.addView(text("NEXORA VIDEO", 25f, Color.WHITE, true).apply {
+        content.addView(text("JIKZO VIDEO", 25f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.13f
         })
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
         header.addView(logo, LinearLayout.LayoutParams(dp(43), dp(43)).apply { marginEnd = dp(11) })
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label("Nexora", 22f, Color.WHITE, true))
+            addView(label("JIKZO", 22f, Color.WHITE, true))
             addView(label("VIDEO", 9f, 0xFF8FA7C7.toInt(), true).apply { letterSpacing = 0.22f })
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
@@ -557,7 +557,7 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     addView(label("N", 39f, 0xFF76AFFF.toInt(), true).apply { gravity = Gravity.CENTER })
-                    addView(label("NEXORA VIDEO", 9f, 0xFF9AAEC8.toInt(), true).apply {
+                    addView(label("JIKZO VIDEO", 9f, 0xFF9AAEC8.toInt(), true).apply {
                         gravity = Gravity.CENTER
                         letterSpacing = 0.18f
                     })
@@ -787,7 +787,7 @@ class MainActivity : Activity() {
                 for (i in 0 until profiles.length()) {
                     val profile = profiles.getJSONObject(i)
                     names[profile.optString("id")] = profile.optString("display_name")
-                        .ifBlank { profile.optString("username").ifBlank { "Nexora creator" } }
+                        .ifBlank { profile.optString("username").ifBlank { "JIKZO creator" } }
                 }
                 val unread = (0 until rows.length()).count { rows.getJSONObject(it).isNull("read_at") }
                 runOnUiThread {
@@ -926,7 +926,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(page) }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(8), dp(16), dp(8)) }
         toolbar.addView(TextView(this).apply { text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = surface(panel, 14); setOnClickListener { player.pause(); showFeed() } }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("NEXORA VIDEO", 14f, Color.WHITE, true)); addView(text("WATCH", 9f, 0xFF3EA6FF.toInt(), true)) }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("JIKZO VIDEO", 14f, Color.WHITE, true)); addView(text("WATCH", 9f, 0xFF3EA6FF.toInt(), true)) }
         toolbar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f)); toolbar.addView(TextView(this).apply { text = "⋮"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setOnClickListener { showSettings() } }, LinearLayout.LayoutParams(dp(36), dp(42))); root.addView(toolbar)
         val scroll = ScrollView(this).apply { clipToPadding = false }; val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(24)) }
         val playerFrame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -937,7 +937,7 @@ class MainActivity : Activity() {
         details.addView(text(post.creator + "  ·  " + post.likeCount + " likes", 12f, muted).apply { setPadding(0, dp(5), 0, dp(12)) })
         val creatorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(12)) }
         creatorRow.addView(TextView(this).apply { text = post.creator.removePrefix("@").take(1).uppercase(); textSize = 17f; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); background = surface(0xFF303030.toInt(), 28) }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(11) })
-        val creatorInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text(post.creator, 14f, Color.WHITE, true)); addView(text("Nexora creator", 11f, muted)) }; creatorRow.addView(creatorInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        val creatorInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text(post.creator, 14f, Color.WHITE, true)); addView(text("JIKZO creator", 11f, muted)) }; creatorRow.addView(creatorInfo, LinearLayout.LayoutParams(0, -2, 1f))
         creatorRow.addView(TextView(this).apply { text = "View channel"; textSize = 12f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = surface(0xFF286CCB.toInt(), 18); setPadding(dp(14), dp(10), dp(14), dp(10)); setOnClickListener { if (!post.creatorId.isNullOrBlank()) openCreatorProfile(post.creatorId) else Toast.makeText(this@MainActivity, "Creator profile unavailable.", Toast.LENGTH_SHORT).show() } }); details.addView(creatorRow)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val like = action(if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like"); like.setOnClickListener { togglePostLike(index); like.text = if (post.postId != null && likedPostIds.contains(post.postId)) "♥  Liked" else "♡  Like" }; actions.addView(like, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(7) })
@@ -957,7 +957,7 @@ class MainActivity : Activity() {
     private fun showShortsScreen() {
         val shorts = videos.filter { it.videoType.equals("short", true) }
         if (shorts.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("Nexora Shorts")
+            AlertDialog.Builder(this).setTitle("JIKZO Shorts")
                 .setMessage("Short-form videos will appear here as creators publish Shorts. Regular videos stay on Home.")
                 .setPositiveButton("Back to Home") { _, _ -> showFeed() }.show()
             return
@@ -968,7 +968,7 @@ class MainActivity : Activity() {
     }
 
 
-    // Loads creator uploads from the isolated Nexora Video Supabase tables.
+    // Loads creator uploads from the isolated JIKZO Video Supabase tables.
     private fun loadRemoteVideos(followingOnly: Boolean = false) {
         Thread {
             try {
@@ -1006,7 +1006,7 @@ class MainActivity : Activity() {
                         val postId = row.optString("id")
                         remote.add(
                             VideoPost(
-                                row.optString("title", "Nexora video"),
+                                row.optString("title", "JIKZO video"),
                                 "@Creator",
                                 row.optString("description", ""),
                                 url,
@@ -1038,7 +1038,7 @@ class MainActivity : Activity() {
                         showFeed()
                     }
                     if (remote.isNotEmpty()) {
-                        Toast.makeText(this, "Loaded ${remote.size} uploaded Nexora video(s).", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Loaded ${remote.size} uploaded JIKZO video(s).", Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Exception) {
@@ -1057,12 +1057,12 @@ class MainActivity : Activity() {
         val token = authPrefs.getString("access_token", null)
         val userId = authPrefs.getString("user_id", null)
         if (postId.isNullOrBlank()) {
-            Toast.makeText(this, "Likes are available on uploaded Nexora videos.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Likes are available on uploaded JIKZO videos.", Toast.LENGTH_SHORT).show()
             return
         }
         if (token.isNullOrBlank() || userId.isNullOrBlank()) {
             AlertDialog.Builder(this).setTitle("Sign in to like")
-                .setMessage("Sign in to save your likes to your Nexora account.")
+                .setMessage("Sign in to save your likes to your JIKZO account.")
                 .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
                 .setNegativeButton("Cancel", null).show()
             return
@@ -1101,7 +1101,7 @@ class MainActivity : Activity() {
         }
         if (token.isNullOrBlank() || userId.isNullOrBlank()) {
             AlertDialog.Builder(this).setTitle("Sign in to comment")
-                .setMessage("Sign in to read and post comments on Nexora videos.")
+                .setMessage("Sign in to read and post comments on JIKZO videos.")
                 .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
                 .setNegativeButton("Cancel", null).show()
             return
@@ -1231,7 +1231,7 @@ class MainActivity : Activity() {
                 val authorId = row.optString("user_id")
                 val profile = profileMap[authorId]
                 val displayName = profile?.optString("display_name").orEmpty()
-                    .ifBlank { "Nexora creator" }
+                    .ifBlank { "JIKZO creator" }
                 val username = profile?.optString("username").orEmpty()
                 val verified = profile?.optBoolean("is_verified", false) == true
                 val body = row.optString("body")
@@ -1407,7 +1407,7 @@ class MainActivity : Activity() {
                     setColor(0xDD101010.toInt())
                 }
             }
-            info.addView(text("NEXORA CREATOR", 9f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
+            info.addView(text("JIKZO CREATOR", 9f, 0xFF3EA6FF.toInt(), true).apply { letterSpacing = 0.16f })
             val creatorLabel = text(post.creator + "  · View channel", 14f, Color.WHITE, true).apply {
                 setPadding(0, dp(4), 0, dp(5))
                 setOnClickListener { post.creatorId?.let { openCreatorProfile(it) } ?: discoverCreators() }
@@ -1443,7 +1443,7 @@ class MainActivity : Activity() {
             share.setOnClickListener {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "Watch ${post.title} on Nexora Video.")
+                    putExtra(Intent.EXTRA_TEXT, "Watch ${post.title} on JIKZO Video.")
                 }
                 startActivity(Intent.createChooser(send, "Share video"))
             }
@@ -1525,7 +1525,7 @@ class MainActivity : Activity() {
         if (token.isNullOrBlank() || userId.isNullOrBlank()) {
             AlertDialog.Builder(this)
                 .setTitle("Sign in to upload")
-                .setMessage("Create or sign in to your Nexora account before publishing a video.")
+                .setMessage("Create or sign in to your JIKZO account before publishing a video.")
                 .setPositiveButton("Sign in") { _, _ -> showAccountDialog() }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -1589,7 +1589,7 @@ class MainActivity : Activity() {
             addView(descriptionInput, LinearLayout.LayoutParams(-1, dp(112)).apply { topMargin = dp(8) })
             addView(text("VIDEO FORMAT", 10f, 0xFF9CBFFF.toInt(), true).apply { letterSpacing = 0.12f; setPadding(0, dp(15), 0, 0) })
             addView(typeGroup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-            addView(text("Nexora creates a thumbnail from your video automatically.", 11f, 0xFF91A3BC.toInt()).apply { setPadding(0, dp(8), 0, 0) })
+            addView(text("JIKZO creates a thumbnail from your video automatically.", 11f, 0xFF91A3BC.toInt()).apply { setPadding(0, dp(8), 0, 0) })
             addView(text("MP4, WebM or MOV  ·  Maximum 50 MB", 11f, 0xFF91A3BC.toInt()).apply {
                 setPadding(0, dp(14), 0, 0)
             })
@@ -1652,7 +1652,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Please sign in again before uploading.", Toast.LENGTH_LONG).show()
             return
         }
-        Toast.makeText(this, "Uploading video… keep Nexora Video open.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Uploading video… keep JIKZO Video open.", Toast.LENGTH_LONG).show()
         Thread {
             try {
                 val thumbnailBytes = createVideoThumbnail(uri)
@@ -1982,7 +1982,7 @@ class MainActivity : Activity() {
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
         }
-        AlertDialog.Builder(this).setTitle("Search Nexora Video")
+        AlertDialog.Builder(this).setTitle("Search JIKZO Video")
             .setView(queryInput)
             .setPositiveButton("Search") { _, _ ->
                 val query = queryInput.text.toString().trim()
@@ -1996,7 +1996,7 @@ class MainActivity : Activity() {
     private fun performSearch(query: String) {
         val token = authPrefs.getString("access_token", null)
         val userId = authPrefs.getString("user_id", null)
-        Toast.makeText(this, "Searching Nexora…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Searching JIKZO…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val videoRows = SupabaseClient.searchPublicVideos(query, token)
@@ -2018,7 +2018,7 @@ class MainActivity : Activity() {
                         val count = if (likes != null && likes.length() > 0) likes.getJSONObject(0).optInt("count", 0) else 0
                         val creatorId = row.optString("user_id")
                         foundVideos.add(VideoPost(
-                            row.optString("title", "Nexora video"),
+                            row.optString("title", "JIKZO video"),
                             creatorNames[creatorId] ?: "@Creator",
                             row.optString("description", ""), url, count.toString(),
                             row.optString("id"), count, creatorId,
@@ -2070,7 +2070,7 @@ class MainActivity : Activity() {
     }
 
     private fun showAbout() {
-        AlertDialog.Builder(this).setTitle("Nexora Video")
+        AlertDialog.Builder(this).setTitle("JIKZO Video")
             .setMessage("A YouTube + Shorts experience by JB Creation. Version 1.0")
             .setPositiveButton("Close", null).show()
     }
@@ -2129,7 +2129,7 @@ class MainActivity : Activity() {
                     }
                     if (creators.isEmpty()) {
                         list.addView(TextView(this).apply {
-                            text = "No other creator profiles yet. Invite people to join Nexora Video!"
+                            text = "No other creator profiles yet. Invite people to join JIKZO Video!"
                             textSize = 14f; setTextColor(muted)
                             setPadding(dp(14), dp(18), dp(14), dp(18))
                             background = shape(panel, 16)
@@ -2287,7 +2287,7 @@ class MainActivity : Activity() {
         val profileBrand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("Channel", 18f, Color.WHITE, true))
-            addView(text("NEXORA VIDEO", 10f, 0xFFAAAAAA.toInt(), true))
+            addView(text("JIKZO VIDEO", 10f, 0xFFAAAAAA.toInt(), true))
         }
         toolbar.addView(profileBrand, LinearLayout.LayoutParams(0, -2, 1f))
         toolbar.addView(text("⋮", 23f, 0xFFCCCCCC.toInt()))
@@ -2358,7 +2358,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     background = profilePanel(0xFF2388FF.toInt(), 20, 0xFF9ACBFF.toInt())
-                    contentDescription = "Official verified Nexora creator"
+                    contentDescription = "Official verified JIKZO creator"
                 }
                 displayNameRow.addView(verified, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
                     marginStart = dp(8)
@@ -2374,7 +2374,7 @@ class MainActivity : Activity() {
         }
         identity.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
         bannerContent.addView(identity)
-        bannerContent.addView(text(if (bio.isBlank()) "Welcome to my Nexora Video channel." else bio, 13f, 0xFFD0D9E7.toInt()).apply {
+        bannerContent.addView(text(if (bio.isBlank()) "Welcome to my JIKZO Video channel." else bio, 13f, 0xFFD0D9E7.toInt()).apply {
             setPadding(0, dp(16), 0, dp(4))
         })
         banner.addView(bannerContent, FrameLayout.LayoutParams(-1, -2))
@@ -2497,7 +2497,7 @@ class MainActivity : Activity() {
                                     val likeCount = if (likeRows != null && likeRows.length() > 0)
                                         likeRows.getJSONObject(0).optInt("count", 0) else 0
                                     VideoPost(
-                                        title = item.optString("title", "Nexora video"),
+                                        title = item.optString("title", "JIKZO video"),
                                         creator = "@$username",
                                         description = item.optString("description", ""),
                                         videoUrl = url,
@@ -2550,7 +2550,7 @@ class MainActivity : Activity() {
                         setPadding(dp(8), dp(5), dp(8), dp(5))
                         background = profilePanel(0xCC000000.toInt(), 8)
                     }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(7), dp(7), 0) })
-                    thumb.addView(text(post.optString("title", "Nexora video"), 11f, Color.WHITE, true).apply {
+                    thumb.addView(text(post.optString("title", "JIKZO video"), 11f, Color.WHITE, true).apply {
                         setPadding(dp(9), dp(5), dp(9), dp(8))
                         setBackgroundColor(0x99000000.toInt())
                     }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -2694,7 +2694,7 @@ class MainActivity : Activity() {
             card("Followers", followerCount.toString(), "People following your channel"),
             card("Published", videoCount.toString(), "Public videos and Shorts"),
             card("Total likes", totalLikes.toString(), "Likes across loaded uploads"),
-            card("Video plays", viewCount.toString(), "Recorded plays in Nexora")
+            card("Video plays", viewCount.toString(), "Recorded plays in JIKZO")
         )
         metrics.forEachIndexed { index, metric ->
             val params = android.widget.GridLayout.LayoutParams().apply {
@@ -2940,7 +2940,7 @@ class MainActivity : Activity() {
         val brandWords = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), 0, 0, 0)
-            addView(text("NEXORA", 23f, Color.WHITE, true))
+            addView(text("JIKZO", 23f, Color.WHITE, true))
             addView(text("VIDEO  •  JB CREATION", 9f, 0xFF8EACD5.toInt(), true).apply {
                 letterSpacing = 0.15f
             })
@@ -2951,7 +2951,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(27), 0, dp(8))
         })
-        hero.addView(text("One Nexora account brings your video community together.", 13f, muted).apply {
+        hero.addView(text("One JIKZO account brings your video community together.", 13f, muted).apply {
             gravity = Gravity.CENTER
             setPadding(dp(5), 0, dp(5), 0)
         })
@@ -2967,7 +2967,7 @@ class MainActivity : Activity() {
         val heading = text("Welcome back", 22f, Color.WHITE, true)
         card.addView(heading)
         val subheading = text(
-            "Sign in with the Nexora account you already use.",
+            "Sign in with the JIKZO account you already use.",
             13f, muted
         ).apply { setPadding(0, dp(7), 0, dp(21)) }
         card.addView(subheading)
@@ -3097,20 +3097,20 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(20), 0, dp(2))
         }
-        val switchPrompt = text("New to Nexora? ", 13f, muted)
+        val switchPrompt = text("New to JIKZO? ", 13f, muted)
         val switchAction = text("Create account", 13f, 0xFF78B6FF.toInt(), true)
         switchAction.setOnClickListener {
             createAccount = !createAccount
             heading.text = if (createAccount) "Create your account" else "Welcome back"
             subheading.text = if (createAccount)
-                "Create your Nexora account to publish and follow creators."
-            else "Sign in with the Nexora account you already use."
+                "Create your JIKZO account to publish and follow creators."
+            else "Sign in with the JIKZO account you already use."
             primary.text = if (createAccount) "Create account" else "Sign in"
             displayNameLabel.visibility = if (createAccount) View.VISIBLE else View.GONE
             displayNameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
             usernameLabel.visibility = if (createAccount) View.VISIBLE else View.GONE
             usernameInput.visibility = if (createAccount) View.VISIBLE else View.GONE
-            switchPrompt.text = if (createAccount) "Already a member? " else "New to Nexora? "
+            switchPrompt.text = if (createAccount) "Already a member? " else "New to JIKZO? "
             switchAction.text = if (createAccount) "Sign in" else "Create account"
         }
         switchRow.addView(switchPrompt)
@@ -3119,7 +3119,7 @@ class MainActivity : Activity() {
 
         content.addView(card, LinearLayout.LayoutParams(-1, -2))
         content.addView(text(
-            "Your existing Nexora / JIKZO account works here. No second account needed.",
+            "Your existing JIKZO / JIKZO account works here. No second account needed.",
             12f, 0xFF8297B5.toInt()
         ).apply {
             gravity = Gravity.CENTER
@@ -3182,7 +3182,7 @@ class MainActivity : Activity() {
                             .putString("user_id", result.userId)
                             .putString("email", result.email ?: email)
                             .apply()
-                        Toast.makeText(this, "Welcome to Nexora Video!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Welcome to JIKZO Video!", Toast.LENGTH_LONG).show()
                         if (!signedInUserId.isNullOrBlank()) openCreatorProfile(signedInUserId)
                     }
                 } else if (createAccount) {
@@ -3267,7 +3267,7 @@ class MainActivity : Activity() {
                 setStroke(dp(1), 0xFF315681.toInt())
             }
             setPadding(dp(19), dp(19), dp(19), dp(19))
-            addView(text("MAKE NEXORA YOURS", 10f, 0xFF9CC6FF.toInt(), true).apply {
+            addView(text("MAKE JIKZO YOURS", 10f, 0xFF9CC6FF.toInt(), true).apply {
                 letterSpacing = 0.14f
             })
             addView(text("Your viewing, your way.", 20f, Color.WHITE, true).apply {
@@ -3331,19 +3331,19 @@ class MainActivity : Activity() {
         playlistButton.setOnClickListener { showPlaylistHub() }
         content.addView(playlistButton, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
 
-        section("Account", "Manage your Nexora identity.")
+        section("Account", "Manage your JIKZO identity.")
         val account = channelButton("Manage account  ›").apply {
             background = surface(panel, 16, 0xFF26384F.toInt())
             setOnClickListener { showAccountDialog() }
         }
         content.addView(account, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(9) })
 
-        section("About Nexora")
+        section("About JIKZO")
         val about = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = surface(panel, 18, 0xFF26384F.toInt())
             setPadding(dp(16), dp(15), dp(16), dp(15))
-            addView(text("Nexora Video", 16f, Color.WHITE, true))
+            addView(text("JIKZO Video", 16f, Color.WHITE, true))
             addView(text("JB Creation  ·  Your world. Your creators.", 12f, 0xFF9FC5F8.toInt()).apply {
                 setPadding(0, dp(4), 0, dp(8))
             })
@@ -3395,7 +3395,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(42), dp(48)))
         top.addView(text("FREE VIDEO PLAYLISTS", 17f, Color.WHITE, true))
         root.addView(top)
-        root.addView(text("Add a public YouTube playlist once. Its videos stream from YouTube inside Nexora; they are not copied to Nexora storage.",
+        root.addView(text("Add a public YouTube playlist once. Its videos stream from YouTube inside JIKZO; they are not copied to JIKZO storage.",
             12f, 0xFF9AA9BC.toInt()).apply { setPadding(0, dp(8), 0, dp(16)) })
         val add = channelButton("＋  Add playlist link").apply {
             background = android.graphics.drawable.GradientDrawable().apply {
