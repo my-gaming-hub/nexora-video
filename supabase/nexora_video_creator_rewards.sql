@@ -1,4 +1,4 @@
--- Nexora Video Creator Partner Program
+-- JIKZO Video Creator Partner Program
 -- Run AFTER nexora_video_schema.sql, nexora_video_channel_features.sql,
 -- and nexora_video_monetization.sql.
 --
@@ -148,7 +148,7 @@ begin
   from public.nexora_video_my_creator_eligibility();
 
   if not coalesce(eligibility.eligible, false) then
-    raise exception 'You have not met the Nexora Creator Partner requirements yet.';
+    raise exception 'You have not met the JIKZO Creator Partner requirements yet.';
   end if;
 
   insert into public.nexora_video_creator_monetization_applications
