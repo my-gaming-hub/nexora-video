@@ -1,4 +1,4 @@
--- Nexora Video monetization foundation
+-- JIKZO Video monetization foundation
 -- Run in Supabase SQL Editor AFTER nexora_video_schema.sql and nexora_video_channel_features.sql.
 -- This migration stores analytics and verified subscription state. It does NOT invent ad revenue:
 -- AdMob/AdSense remain the source of truth for payable earnings.
