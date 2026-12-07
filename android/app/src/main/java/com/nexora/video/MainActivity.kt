@@ -2697,6 +2697,201 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun showCreatorMonetization(creatorId: String, displayName: String, username: String) {
+        val token = authPrefs.getString("access_token", null)
+        if (token.isNullOrBlank() || authPrefs.getString("user_id", null) != creatorId) {
+            Toast.makeText(this, "Sign in to manage your creator rewards.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val page = 0xFF080D17.toInt()
+        val panel = 0xFF121B2A.toInt()
+        val muted = 0xFF9AA9BC.toInt()
+        fun panelBackground() = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(17).toFloat()
+            setColor(panel)
+            setStroke(dp(1), 0xFF263B58.toInt())
+        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(page) }
+        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
+        toolbar.addView(TextView(this).apply {
+            text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = panelBackground(); setOnClickListener { openCreatorProfile(creatorId) }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(13) })
+        toolbar.addView(text("CREATOR STUDIO\nMonetization & rewards", 19f, Color.WHITE, true))
+        root.addView(toolbar)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(5), dp(17), dp(28)) }
+        content.addView(text(displayName, 21f, Color.WHITE, true))
+        content.addView(text("@$username  ·  JIKZO Creator Partner Program", 12f, muted).apply { setPadding(0, dp(4), 0, dp(16)) })
+        val status = text("Loading your eligibility…", 13f, 0xFFD8E7FA.toInt())
+        val metrics = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        content.addView(metrics)
+        val rules = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panelBackground()
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            addView(text("HOW TO QUALIFY", 10f, 0xFF91A9C9.toInt(), true))
+            addView(text("Route A: 1,000 subscribers.\nOR\nRoute B: 500 subscribers plus 1,000,000 total views OR 1,000,000 unique signed-in viewers.\n\nBoth routes also require applause on at least 10 different public videos during the previous 30 days.", 13f, 0xFFD0D9E7.toInt()).apply { setPadding(0, dp(9), 0, 0) })
+        }
+        content.addView(rules, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(12) })
+        val apply = channelButton("Apply to become a JIKZO Creator Partner").apply { isEnabled = false; alpha = 0.55f }
+        content.addView(apply, LinearLayout.LayoutParams(-1, dp(50)).apply { bottomMargin = dp(10) })
+        val review = channelButton("Owner review dashboard").apply { visibility = View.GONE }
+        content.addView(review, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(ScrollView(this).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+
+        Thread {
+            try {
+                val eligibility = SupabaseClient.fetchMyCreatorEligibility(token)
+                val application = SupabaseClient.fetchMyCreatorApplication(token)
+                val isAdmin = SupabaseClient.isMonetizationAdmin(token)
+                runOnUiThread {
+                    val subscribers = eligibility.optLong("subscriber_count")
+                    val views = eligibility.optLong("total_views")
+                    val unique = eligibility.optLong("unique_viewers")
+                    val applauded = eligibility.optLong("applauded_videos_30d")
+                    val eligible = eligibility.optBoolean("eligible")
+                    val route = when {
+                        eligibility.optBoolean("route_a_qualified") -> "Route A — 1,000 subscribers"
+                        eligibility.optBoolean("route_b_qualified") -> "Route B — audience threshold met"
+                        else -> "Audience threshold not met yet"
+                    }
+                    status.text = if (eligible) "You meet the audience and applause requirements." else "Keep growing — your progress is shown below."
+                    metrics.removeAllViews()
+                    listOf(
+                        "Subscribers" to subscribers.toString(),
+                        "Total video views" to String.format("%,d", views),
+                        "Unique signed-in viewers" to String.format("%,d", unique),
+                        "Different videos applauded (last 30 days)" to "$applauded / 10",
+                        "Qualification route" to route
+                    ).forEach { item ->
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            background = panelBackground()
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            addView(text(item.first, 11f, muted, true))
+                            addView(text(item.second, 17f, Color.WHITE, true).apply { setPadding(0, dp(4), 0, 0) })
+                        }
+                        metrics.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                    }
+                    val appStatus = application?.optString("status").orEmpty()
+                    when (appStatus) {
+                        "pending" -> { apply.text = "Application submitted — awaiting review"; apply.isEnabled = false; apply.alpha = 0.65f }
+                        "approved" -> { apply.text = "Creator Partner application approved"; apply.isEnabled = false; apply.alpha = 0.65f }
+                        "suspended" -> { apply.text = "Creator Partner status suspended"; apply.isEnabled = false; apply.alpha = 0.65f }
+                        else -> {
+                            apply.text = if (appStatus == "rejected") "Reapply for Creator Partner" else "Apply to become a JIKZO Creator Partner"
+                            apply.isEnabled = eligible
+                            apply.alpha = if (eligible) 1f else 0.55f
+                        }
+                    }
+                    apply.setOnClickListener {
+                        apply.isEnabled = false
+                        Thread {
+                            try {
+                                SupabaseClient.applyForCreatorMonetization(token)
+                                runOnUiThread {
+                                    apply.text = "Application submitted — awaiting review"
+                                    Toast.makeText(this, "Your application was submitted.", Toast.LENGTH_LONG).show()
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    apply.isEnabled = eligible
+                                    Toast.makeText(this, "Application failed: " + (e.message ?: "Try again"), Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }.start()
+                    }
+                    if (isAdmin) {
+                        review.visibility = View.VISIBLE
+                        review.setOnClickListener { showCreatorApplicationReview(creatorId, displayName, username) }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Couldn't load eligibility. The JIKZO rewards SQL migration may not be installed yet."
+                    Toast.makeText(this, e.message ?: "Creator eligibility unavailable", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun showCreatorApplicationReview(creatorId: String, displayName: String, username: String) {
+        val token = authPrefs.getString("access_token", null) ?: return
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF080D17.toInt()) }
+        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
+        toolbar.addView(TextView(this).apply {
+            text = "‹"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setOnClickListener { showCreatorMonetization(creatorId, displayName, username) }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        toolbar.addView(text("CREATOR APPLICATIONS", 16f, Color.WHITE, true).apply { setPadding(dp(12), 0, 0, 0) })
+        root.addView(toolbar)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        root.addView(ScrollView(this).apply { addView(content) })
+        setContentView(root)
+        fun loadApplications() {
+            content.removeAllViews()
+            content.addView(text("Loading pending applications…", 13f, 0xFFB8C7DA.toInt()))
+            Thread {
+                try {
+                    val rows = SupabaseClient.fetchPendingCreatorApplications(token)
+                    runOnUiThread {
+                        content.removeAllViews()
+                        if (rows.length() == 0) content.addView(text("No pending creator applications.", 14f, 0xFFB8C7DA.toInt()))
+                        for (i in 0 until rows.length()) {
+                            val item = rows.getJSONObject(i)
+                            val applicationId = item.optString("id")
+                            val applicantId = item.optString("creator_id")
+                            val route = item.optString("qualification_route").replace('_', ' ')
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    cornerRadius = dp(16).toFloat(); setColor(0xFF121B2A.toInt()); setStroke(dp(1), 0xFF263B58.toInt())
+                                }
+                                setPadding(dp(14), dp(13), dp(14), dp(13))
+                                addView(text("Pending Creator Partner application", 14f, Color.WHITE, true))
+                                addView(text("Creator ID: " + applicantId.take(8) + "…", 11f, 0xFF9AA9BC.toInt()).apply { setPadding(0, dp(5), 0, 0) })
+                                addView(text("Qualification: $route", 12f, 0xFFD0D9E7.toInt()).apply { setPadding(0, dp(4), 0, dp(10)) })
+                                val buttons = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                                fun addDecision(label: String, decision: String) {
+                                    val button = channelButton(label)
+                                    button.setOnClickListener {
+                                        val note = EditText(this@MainActivity).apply { hint = "Optional note to creator" }
+                                        AlertDialog.Builder(this@MainActivity).setTitle("$label application").setView(note)
+                                            .setNegativeButton("Cancel", null)
+                                            .setPositiveButton("Confirm") { _, _ ->
+                                                Thread {
+                                                    try {
+                                                        SupabaseClient.reviewCreatorApplication(applicationId, decision, note.text.toString(), token)
+                                                        runOnUiThread { Toast.makeText(this@MainActivity, "Application $decision.", Toast.LENGTH_SHORT).show(); loadApplications() }
+                                                    } catch (e: Exception) {
+                                                        runOnUiThread { Toast.makeText(this@MainActivity, e.message ?: "Review failed", Toast.LENGTH_LONG).show() }
+                                                    }
+                                                }.start()
+                                            }.show()
+                                    }
+                                    buttons.addView(button, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(6) })
+                                }
+                                addDecision("Approve", "approved")
+                                addDecision("Reject", "rejected")
+                                addView(buttons)
+                            }
+                            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        content.removeAllViews()
+                        content.addView(text("Could not load applications. Check that this account has the JIKZO monetization admin grant.", 13f, 0xFFFFB4A8.toInt()))
+                        content.addView(text(e.message ?: "Review access unavailable", 11f, 0xFF9AA9BC.toInt()))
+                    }
+                }
+            }.start()
+        }
+        loadApplications()
+    }
+
     private fun channelButton(label: String): TextView = TextView(this).apply {
         text = label; textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
         setTypeface(null, Typeface.BOLD); setBackgroundColor(0xFF303030.toInt()); isClickable = true
