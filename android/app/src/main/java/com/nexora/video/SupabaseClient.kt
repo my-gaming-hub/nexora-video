@@ -215,7 +215,7 @@ object SupabaseClient {
             val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
                 val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
-                throw IllegalStateException("Nexora request failed ($status): $detail")
+                throw IllegalStateException("JIKZO request failed ($status): $detail")
             }
             return raw
         } finally { connection.disconnect() }
@@ -397,6 +397,46 @@ object SupabaseClient {
                 "return=minimal"
             )
         }
+    }
+
+    fun hasApplaudedVideo(postId: String, userId: String, accessToken: String): Boolean {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_applause?select=id&post_id=eq.$postId&user_id=eq.$userId",
+            "GET", accessToken
+        ))
+        return rows.length() > 0
+    }
+
+    fun applaudVideo(postId: String, creatorId: String, userId: String, accessToken: String) {
+        restRequest(
+            "/rest/v1/nexora_video_applause",
+            "POST", accessToken,
+            JSONObject().put("post_id", postId).put("creator_id", creatorId).put("user_id", userId),
+            "return=minimal"
+        )
+    }
+
+    fun fetchMyCreatorEligibility(accessToken: String): JSONObject {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/rpc/nexora_video_my_creator_eligibility",
+            "POST", accessToken, JSONObject()
+        ))
+        return if (rows.length() > 0) rows.getJSONObject(0) else JSONObject()
+    }
+
+    fun applyForCreatorMonetization(accessToken: String): String {
+        return restRequest(
+            "/rest/v1/rpc/nexora_video_apply_for_creator_monetization",
+            "POST", accessToken, JSONObject()
+        ).trim().removeSurrounding("\"")
+    }
+
+    fun fetchMyCreatorApplication(accessToken: String): JSONObject? {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_creator_monetization_applications?select=id,status,qualification_route,submitted_at,reviewed_at,admin_note&order=submitted_at.desc&limit=1",
+            "GET", accessToken
+        ))
+        return if (rows.length() > 0) rows.getJSONObject(0) else null
     }
 
     fun fetchComments(postId: String, accessToken: String): org.json.JSONArray {
