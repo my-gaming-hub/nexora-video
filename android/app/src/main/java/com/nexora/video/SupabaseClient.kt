@@ -128,7 +128,7 @@ object SupabaseClient {
         videoType: String = "video",
         thumbnailBytes: ByteArray? = null
     ): String {
-        accessToken = sessionToken(accessToken)
+        val activeToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "video/mp4"
         if (mime !in listOf("video/mp4", "video/webm", "video/quicktime")) {
             throw IllegalArgumentException("Unsupported video format ($mime). Choose MP4, WebM or MOV.")
@@ -149,7 +149,7 @@ object SupabaseClient {
             doOutput = true
             setChunkedStreamingMode(64 * 1024)
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", mime)
             setRequestProperty("x-upsert", "false")
         }
@@ -186,7 +186,7 @@ object SupabaseClient {
                 readTimeout = 30000
                 doOutput = true
                 setRequestProperty("apikey", PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer " + accessToken)
+                setRequestProperty("Authorization", "Bearer " + activeToken)
                 setRequestProperty("Content-Type", "image/jpeg")
                 setRequestProperty("x-upsert", "false")
             }
@@ -209,7 +209,7 @@ object SupabaseClient {
             readTimeout = 20000
             doOutput = true
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Prefer", "return=minimal")
         }
@@ -327,7 +327,7 @@ object SupabaseClient {
     }
 
     fun uploadCreatorImage(resolver: android.content.ContentResolver, uri: Uri, userId: String, accessToken: String, kind: String): String {
-        accessToken = sessionToken(accessToken)
+        val activeToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "image/jpeg"
         require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image." }
         val path = "$userId/${kind}_${UUID.randomUUID()}." + when (mime) {
@@ -338,7 +338,7 @@ object SupabaseClient {
         val connection = (URL("$PROJECT_URL/storage/v1/object/nexora-video/$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 15000; readTimeout = 60000; doOutput = true
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", mime)
             setRequestProperty("x-upsert", "false")
         }
