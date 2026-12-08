@@ -4,10 +4,52 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import android.content.ContentResolver
+import android.content.SharedPreferences
 import android.net.Uri
 import java.util.UUID
 
 object SupabaseClient {
+    @Volatile private var sessionPrefs: SharedPreferences? = null
+    private val refreshLock = Any()
+
+    fun configureSessionStore(preferences: SharedPreferences) {
+        sessionPrefs = preferences
+    }
+
+    // Refresh shortly before expiry so normal authenticated requests do not
+    // start with an already-expired access token. SharedPreferences is updated
+    // atomically because Supabase refresh tokens rotate.
+    private fun sessionToken(providedToken: String): String {
+        if (providedToken == PUBLISHABLE_KEY) return providedToken
+        val prefs = sessionPrefs ?: return providedToken
+        synchronized(refreshLock) {
+            val savedAccess = prefs.getString("access_token", null)
+            val current = savedAccess?.takeIf { it.isNotBlank() } ?: providedToken
+            val refresh = prefs.getString("refresh_token", null)
+            if (refresh.isNullOrBlank()) return current
+            val expiresAt = try {
+                val payload = current.split(".").getOrNull(1) ?: ""
+                val decoded = android.util.Base64.decode(
+                    payload.replace('-', '+').replace('_', '/').padEnd(((payload.length + 3) / 4) * 4, '='),
+                    android.util.Base64.DEFAULT
+                )
+                JSONObject(String(decoded, Charsets.UTF_8)).optLong("exp", 0L)
+            } catch (_: Exception) { 0L }
+            if (expiresAt > System.currentTimeMillis() / 1000L + 90L) return current
+            return try {
+                val renewed = refreshSession(refresh)
+                val nextAccess = renewed.accessToken ?: return current
+                val nextRefresh = renewed.refreshToken ?: refresh
+                val saved = prefs.edit()
+                    .putString("access_token", nextAccess)
+                    .putString("refresh_token", nextRefresh)
+                    .commit()
+                if (saved) nextAccess else current
+            } catch (_: Exception) {
+                current
+            }
+        }
+    }
     private const val PROJECT_URL = "https://cvkepmpmosmsedlaurvi.supabase.co"
     // Supabase publishable key: intended for use in client applications.
     private const val PUBLISHABLE_KEY = "sb_publishable_YZL33gEMxh-tZfeca7Ph8w_rFT_ifrs"
@@ -72,26 +114,7 @@ object SupabaseClient {
 
     fun fetchPublicVideos(accessToken: String?): org.json.JSONArray {
         val query = "/rest/v1/nexora_video_posts?select=id,title,description,video_url,thumbnail_url,video_type,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&order=created_at.desc"
-        val connection = (URL(PROJECT_URL + query).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 20000
-            setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer ${accessToken ?: PUBLISHABLE_KEY}")
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
-                throw IllegalStateException("Video feed request failed ($status): $detail")
-            }
-            return org.json.JSONArray(raw)
-        } finally {
-            connection.disconnect()
-        }
+        return org.json.JSONArray(restRequest(query, "GET", accessToken ?: PUBLISHABLE_KEY))
     }
 
     // Stream media from Android's content provider; do not load the full video into RAM.
@@ -105,6 +128,7 @@ object SupabaseClient {
         videoType: String = "video",
         thumbnailBytes: ByteArray? = null
     ): String {
+        accessToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "video/mp4"
         if (mime !in listOf("video/mp4", "video/webm", "video/quicktime")) {
             throw IllegalArgumentException("Unsupported video format ($mime). Choose MP4, WebM or MOV.")
@@ -203,12 +227,13 @@ object SupabaseClient {
 
 
     private fun restRequest(path: String, method: String, accessToken: String, body: JSONObject? = null, prefer: String? = null): String {
+        val token = sessionToken(accessToken)
         val connection = (URL(PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
             if (body != null) {
                 doOutput = true
@@ -302,6 +327,7 @@ object SupabaseClient {
     }
 
     fun uploadCreatorImage(resolver: android.content.ContentResolver, uri: Uri, userId: String, accessToken: String, kind: String): String {
+        accessToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "image/jpeg"
         require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image." }
         val path = "$userId/${kind}_${UUID.randomUUID()}." + when (mime) {
