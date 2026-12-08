@@ -1020,8 +1020,28 @@ class MainActivity : Activity() {
     private fun loadRemoteVideos(followingOnly: Boolean = false) {
         Thread {
             try {
-                val token = authPrefs.getString("access_token", null)
+                var token = authPrefs.getString("access_token", null)
                 val userId = authPrefs.getString("user_id", null)
+                // Refresh the session before authenticated feed requests. The synchronized
+                // block prevents parallel feed loads from reusing a rotated refresh token.
+                synchronized(authPrefs) {
+                    val latestRefreshToken = authPrefs.getString("refresh_token", null)
+                    if (!latestRefreshToken.isNullOrBlank()) {
+                        try {
+                            val refreshed = SupabaseClient.refreshSession(latestRefreshToken)
+                            if (!refreshed.accessToken.isNullOrBlank()) {
+                                token = refreshed.accessToken
+                                authPrefs.edit()
+                                    .putString("access_token", refreshed.accessToken)
+                                    .putString("refresh_token", refreshed.refreshToken ?: latestRefreshToken)
+                                    .commit()
+                            }
+                        } catch (_: Exception) {
+                            // Keep the current access token; the feed request below will
+                            // surface the actual API error if this session is no longer valid.
+                        }
+                    }
+                }
                 val followingIds = if (followingOnly && !token.isNullOrBlank() && !userId.isNullOrBlank())
                     SupabaseClient.fetchFollowingCreatorIds(userId, token) else emptySet()
                 if (followingOnly && followingIds.isEmpty()) {
