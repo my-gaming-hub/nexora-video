@@ -32,6 +32,13 @@ object SupabaseClient {
         return parseAuth(response)
     }
 
+    // Exchange the rotating Supabase refresh token for a fresh access token.
+    fun refreshSession(refreshToken: String): AuthResult {
+        val body = JSONObject().put("refresh_token", refreshToken)
+        val response = request("/auth/v1/token?grant_type=refresh_token", body)
+        return parseAuth(response)
+    }
+
     private fun request(path: String, body: JSONObject): JSONObject {
         val connection = (URL(PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
