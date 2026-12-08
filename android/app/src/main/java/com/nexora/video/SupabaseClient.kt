@@ -4,10 +4,52 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import android.content.ContentResolver
+import android.content.SharedPreferences
 import android.net.Uri
 import java.util.UUID
 
 object SupabaseClient {
+    @Volatile private var sessionPrefs: SharedPreferences? = null
+    private val refreshLock = Any()
+
+    fun configureSessionStore(preferences: SharedPreferences) {
+        sessionPrefs = preferences
+    }
+
+    // Refresh shortly before expiry so normal authenticated requests do not
+    // start with an already-expired access token. SharedPreferences is updated
+    // atomically because Supabase refresh tokens rotate.
+    private fun sessionToken(providedToken: String): String {
+        if (providedToken == PUBLISHABLE_KEY) return providedToken
+        val prefs = sessionPrefs ?: return providedToken
+        synchronized(refreshLock) {
+            val savedAccess = prefs.getString("access_token", null)
+            val current = savedAccess?.takeIf { it.isNotBlank() } ?: providedToken
+            val refresh = prefs.getString("refresh_token", null)
+            if (refresh.isNullOrBlank()) return current
+            val expiresAt = try {
+                val payload = current.split(".").getOrNull(1) ?: ""
+                val decoded = android.util.Base64.decode(
+                    payload.replace('-', '+').replace('_', '/').padEnd(((payload.length + 3) / 4) * 4, '='),
+                    android.util.Base64.DEFAULT
+                )
+                JSONObject(String(decoded, Charsets.UTF_8)).optLong("exp", 0L)
+            } catch (_: Exception) { 0L }
+            if (expiresAt > System.currentTimeMillis() / 1000L + 90L) return current
+            return try {
+                val renewed = refreshSession(refresh)
+                val nextAccess = renewed.accessToken ?: return current
+                val nextRefresh = renewed.refreshToken ?: refresh
+                val saved = prefs.edit()
+                    .putString("access_token", nextAccess)
+                    .putString("refresh_token", nextRefresh)
+                    .commit()
+                if (saved) nextAccess else current
+            } catch (_: Exception) {
+                current
+            }
+        }
+    }
     private const val PROJECT_URL = "https://cvkepmpmosmsedlaurvi.supabase.co"
     // Supabase publishable key: intended for use in client applications.
     private const val PUBLISHABLE_KEY = "sb_publishable_YZL33gEMxh-tZfeca7Ph8w_rFT_ifrs"
@@ -29,6 +71,13 @@ object SupabaseClient {
     fun signUp(email: String, password: String): AuthResult {
         val body = JSONObject().put("email", email).put("password", password)
         val response = request("/auth/v1/signup", body)
+        return parseAuth(response)
+    }
+
+    // Exchange the rotating Supabase refresh token for a fresh access token.
+    fun refreshSession(refreshToken: String): AuthResult {
+        val body = JSONObject().put("refresh_token", refreshToken)
+        val response = request("/auth/v1/token?grant_type=refresh_token", body)
         return parseAuth(response)
     }
 
@@ -65,26 +114,7 @@ object SupabaseClient {
 
     fun fetchPublicVideos(accessToken: String?): org.json.JSONArray {
         val query = "/rest/v1/nexora_video_posts?select=id,title,description,video_url,thumbnail_url,video_type,user_id,created_at,nexora_video_likes(count)&status=eq.published&visibility=eq.public&order=created_at.desc"
-        val connection = (URL(PROJECT_URL + query).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15000
-            readTimeout = 20000
-            setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer ${accessToken ?: PUBLISHABLE_KEY}")
-            setRequestProperty("Accept", "application/json")
-        }
-        try {
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
-                throw IllegalStateException("Video feed request failed ($status): $detail")
-            }
-            return org.json.JSONArray(raw)
-        } finally {
-            connection.disconnect()
-        }
+        return org.json.JSONArray(restRequest(query, "GET", accessToken ?: PUBLISHABLE_KEY))
     }
 
     // Stream media from Android's content provider; do not load the full video into RAM.
@@ -98,6 +128,7 @@ object SupabaseClient {
         videoType: String = "video",
         thumbnailBytes: ByteArray? = null
     ): String {
+        val activeToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "video/mp4"
         if (mime !in listOf("video/mp4", "video/webm", "video/quicktime")) {
             throw IllegalArgumentException("Unsupported video format ($mime). Choose MP4, WebM or MOV.")
@@ -118,7 +149,7 @@ object SupabaseClient {
             doOutput = true
             setChunkedStreamingMode(64 * 1024)
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", mime)
             setRequestProperty("x-upsert", "false")
         }
@@ -155,7 +186,7 @@ object SupabaseClient {
                 readTimeout = 30000
                 doOutput = true
                 setRequestProperty("apikey", PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer " + accessToken)
+                setRequestProperty("Authorization", "Bearer " + activeToken)
                 setRequestProperty("Content-Type", "image/jpeg")
                 setRequestProperty("x-upsert", "false")
             }
@@ -178,7 +209,7 @@ object SupabaseClient {
             readTimeout = 20000
             doOutput = true
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Prefer", "return=minimal")
         }
@@ -196,12 +227,13 @@ object SupabaseClient {
 
 
     private fun restRequest(path: String, method: String, accessToken: String, body: JSONObject? = null, prefer: String? = null): String {
+        val token = sessionToken(accessToken)
         val connection = (URL(PROJECT_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 15000
             readTimeout = 20000
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
             if (body != null) {
                 doOutput = true
@@ -215,7 +247,7 @@ object SupabaseClient {
             val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
                 val detail = try { JSONObject(raw).optString("message").ifBlank { raw } } catch (_: Exception) { raw }
-                throw IllegalStateException("Nexora request failed ($status): $detail")
+                throw IllegalStateException("JIKZO request failed ($status): $detail")
             }
             return raw
         } finally { connection.disconnect() }
@@ -295,6 +327,7 @@ object SupabaseClient {
     }
 
     fun uploadCreatorImage(resolver: android.content.ContentResolver, uri: Uri, userId: String, accessToken: String, kind: String): String {
+        val activeToken = sessionToken(accessToken)
         val mime = resolver.getType(uri) ?: "image/jpeg"
         require(mime in listOf("image/jpeg", "image/png", "image/webp")) { "Choose a JPG, PNG or WebP image." }
         val path = "$userId/${kind}_${UUID.randomUUID()}." + when (mime) {
@@ -305,7 +338,7 @@ object SupabaseClient {
         val connection = (URL("$PROJECT_URL/storage/v1/object/nexora-video/$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 15000; readTimeout = 60000; doOutput = true
             setRequestProperty("apikey", PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Authorization", "Bearer $activeToken")
             setRequestProperty("Content-Type", mime)
             setRequestProperty("x-upsert", "false")
         }
@@ -397,6 +430,71 @@ object SupabaseClient {
                 "return=minimal"
             )
         }
+    }
+
+    fun hasApplaudedVideo(postId: String, userId: String, accessToken: String): Boolean {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_applause?select=id&post_id=eq.$postId&user_id=eq.$userId",
+            "GET", accessToken
+        ))
+        return rows.length() > 0
+    }
+
+    fun applaudVideo(postId: String, creatorId: String, userId: String, accessToken: String) {
+        restRequest(
+            "/rest/v1/nexora_video_applause",
+            "POST", accessToken,
+            JSONObject().put("post_id", postId).put("creator_id", creatorId).put("user_id", userId),
+            "return=minimal"
+        )
+    }
+
+    fun fetchMyCreatorEligibility(accessToken: String): JSONObject {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/rpc/nexora_video_my_creator_eligibility",
+            "POST", accessToken, JSONObject()
+        ))
+        return if (rows.length() > 0) rows.getJSONObject(0) else JSONObject()
+    }
+
+    fun applyForCreatorMonetization(accessToken: String): String {
+        return restRequest(
+            "/rest/v1/rpc/nexora_video_apply_for_creator_monetization",
+            "POST", accessToken, JSONObject()
+        ).trim().removeSurrounding("\"")
+    }
+
+    fun isMonetizationAdmin(accessToken: String): Boolean {
+        return restRequest(
+            "/rest/v1/rpc/nexora_video_is_monetization_admin",
+            "POST", accessToken, JSONObject()
+        ).trim().equals("true", true)
+    }
+
+    fun fetchPendingCreatorApplications(accessToken: String): org.json.JSONArray {
+        return org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_creator_monetization_applications?select=id,creator_id,qualification_route,submitted_at,status&status=eq.pending&order=submitted_at.asc",
+            "GET", accessToken
+        ))
+    }
+
+    fun reviewCreatorApplication(applicationId: String, decision: String, note: String, accessToken: String) {
+        restRequest(
+            "/rest/v1/rpc/nexora_video_review_creator_application",
+            "POST", accessToken,
+            JSONObject()
+                .put("p_application_id", applicationId)
+                .put("p_decision", decision)
+                .put("p_admin_note", note)
+        )
+    }
+
+    fun fetchMyCreatorApplication(accessToken: String): JSONObject? {
+        val rows = org.json.JSONArray(restRequest(
+            "/rest/v1/nexora_video_creator_monetization_applications?select=id,status,qualification_route,submitted_at,reviewed_at,admin_note&order=submitted_at.desc&limit=1",
+            "GET", accessToken
+        ))
+        return if (rows.length() > 0) rows.getJSONObject(0) else null
     }
 
     fun fetchComments(postId: String, accessToken: String): org.json.JSONArray {

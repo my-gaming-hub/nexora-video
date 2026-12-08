@@ -3,7 +3,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Nexora Video"
+        android:label="JIKZO Video"
         android:icon="@drawable/nexora_video_icon"
         android:roundIcon="@drawable/nexora_video_icon"
         android:theme="@android:style/Theme.Material.NoActionBar"
